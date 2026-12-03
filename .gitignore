@@ -1,0 +1,13 @@
+# Real LinkedIn page samples: other people's data, never commit
+test-pages/
+
+# macOS
+.DS_Store
+
+# Editors
+.vscode/
+*.swp
+
+# Packed extension files (if Chrome's "Pack extension" is ever used)
+*.crx
+*.pem
