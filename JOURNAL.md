@@ -138,3 +138,17 @@ A log of decisions for this project: what was decided, why, and what else was co
 ### More → Connect sample deferred to V2
 **Decision:** No sample of a profile with Connect under More. On the 2–3 profiles tried, Connect was always the first button.
 **Why:** V1 doesn't click Connect, so it isn't needed yet. Capture one before building V2.
+
+---
+
+## 2026-12-02: building V1 (decisions from the build chat)
+
+### Pause switch saves instantly (M1)
+**Decision:** Flipping the pause switch in settings saves right away. The Save button is only for the template.
+**Why:** That's how on/off switches normally behave.
+**Considered:** Saving the switch together with the template when Save is clicked.
+
+### Settings view has a ← Back button (M1)
+**Decision:** The settings view shows a "← Back" button at the top that returns to the status view. The gear button only opens settings.
+**Why:** A Back button is easier to find than a gear that also takes you back.
+**Considered:** The gear button toggling between the two views; Save also returning to the status view.

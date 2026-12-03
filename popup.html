@@ -6,6 +6,38 @@
   <link rel="stylesheet" href="popup.css">
 </head>
 <body>
-  <p class="status">Reachout Tool is loaded. Nothing to do yet.</p>
+  <!-- Status view: shown when the popup opens -->
+  <section id="status-view">
+    <div class="bar">
+      <p id="status" class="status"></p>
+      <button id="open-settings" class="icon-button" type="button" title="Settings" aria-label="Settings">
+        <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
+          <path fill="currentColor" d="M19.4 13a7.5 7.5 0 0 0 0-2l2.1-1.6a.5.5 0 0 0 .1-.6l-2-3.5a.5.5 0 0 0-.6-.2l-2.5 1a7.3 7.3 0 0 0-1.7-1l-.4-2.6a.5.5 0 0 0-.5-.5h-4a.5.5 0 0 0-.5.4l-.4 2.7a7.3 7.3 0 0 0-1.7 1l-2.5-1a.5.5 0 0 0-.6.2l-2 3.5a.5.5 0 0 0 .1.6L4.6 11a7.5 7.5 0 0 0 0 2l-2.1 1.6a.5.5 0 0 0-.1.6l2 3.5a.5.5 0 0 0 .6.2l2.5-1a7.3 7.3 0 0 0 1.7 1l.4 2.7a.5.5 0 0 0 .5.4h4a.5.5 0 0 0 .5-.4l.4-2.7a7.3 7.3 0 0 0 1.7-1l2.5 1a.5.5 0 0 0 .6-.2l2-3.5a.5.5 0 0 0-.1-.6zM12 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z"/>
+        </svg>
+      </button>
+    </div>
+  </section>
+
+  <!-- Settings view: shown after clicking the gear -->
+  <section id="settings-view" hidden>
+    <div class="bar">
+      <button id="back" class="text-button" type="button">← Back</button>
+    </div>
+
+    <label for="template" class="label">Template</label>
+    <textarea id="template" rows="8" spellcheck="false"
+              placeholder="Paste your template, using {name} and {company}"></textarea>
+    <div class="row">
+      <button id="save" class="primary" type="button">Save</button>
+      <span id="save-note" class="note" role="status"></span>
+    </div>
+
+    <label class="row switch-row">
+      <span>Pause the extension</span>
+      <input id="paused" type="checkbox" role="switch" class="switch">
+    </label>
+  </section>
+
+  <script src="popup.js"></script>
 </body>
 </html>

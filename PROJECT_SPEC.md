@@ -98,8 +98,9 @@ Clicking the icon opens a small panel at the top right, under the icon. It start
   - 🔴 **Not filled:** couldn't find the name
   - ⏸ **Paused**
 - **Settings button** (gear icon). It switches the popup to the settings view:
-  - Template text box (saves when you click Save). Empty on first install, with the hint "Paste your template, using {name} and {company}". The template is stored only in Chrome's settings, never in the project files.
-  - Pause switch
+  - **← Back** button at the top, which returns to the status view.
+  - Template text box (saves when you click Save, exactly as typed). Empty on first install, with the hint "Paste your template, using {name} and {company}". The template is stored only in Chrome's settings, never in the project files. Edits not saved with Save are discarded when you go back or the popup closes.
+  - Pause switch (saves as soon as you flip it)
 - Light, minimal look. Small text, nothing large or loud. Chrome's own popup, not see-through.
 
 After a green result, the popup closes itself after about 1.5 seconds, so you can move straight on to the note or the next tab. After a red result it stays open until you click back on the page.
