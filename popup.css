@@ -1,0 +1,12 @@
+body {
+  margin: 0;
+  padding: 10px 12px;
+  width: 260px;
+  background: #fff;
+  color: #333;
+  font: 12px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+.status {
+  margin: 0;
+}
