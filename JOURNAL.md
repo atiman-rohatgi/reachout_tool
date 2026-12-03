@@ -1,0 +1,131 @@
+# Journal
+
+A log of decisions for this project: what was decided, why, and what else was considered. Newest entries go at the bottom of each day. Questions that are still open are listed in [PROJECT_SPEC.md](PROJECT_SPEC.md#open-questions); when one gets answered, it moves here.
+
+---
+
+## 2026-12-02
+
+### Build it as a Chrome extension
+**Decision:** The tool is a self-built Chrome extension, used only by me.
+**Why:** It runs inside the LinkedIn page, so it can read the profile and fill the note directly. It's free, needs nothing else installed, and a private extension won't be on LinkedIn's list of known automation extensions.
+**Considered:**
+- Keyboard Maestro: real mouse clicks, but paid and fragile (image matching). Set aside.
+- AppleScript / Shortcuts: free, but clumsy for this.
+- Playwright / Selenium: highest chance of being detected. Rejected.
+- Text expander: template only, no name/company fill. Kept as a fallback.
+
+### Choosing who to contact stays manual
+**Decision:** I keep picking the hiring managers myself. The tool only helps once I'm on someone's profile.
+**Why:** That's the part that needs judgment. It also keeps volume low and the behavior human.
+
+### The extension never sends
+**Decision:** The extension never clicks **Send**. I read every note and send it myself.
+**Why:** About 1 in 10 notes needs a fix (wrong company, odd name). Sending by hand also lowers the LinkedIn risk.
+
+### No AI writing
+**Decision:** The note is my own template with blanks filled in. No generated text.
+**Why:** The message is already written and works. Predictable output is easier to check.
+
+### Fill-in data: first name and company
+**Decision:** The template has two blanks: first name and current company. Company comes from the top Experience entry, with the headline as a backup. (The exact order of sources is a proposal in the spec.)
+**Why:** Those are the only parts of my message that change from person to person.
+
+### Keep volume low
+**Decision:** Target about 10 invites a day, reviewed and sent by hand, with small random delays between any clicks the extension makes.
+**Why:** LinkedIn's detection seems to look mostly at behavior: volume, speed, patterns, the weekly invite cap, and ignored or "I don't know this person" responses.
+
+### How the work is split
+**Decision:** I write the code in VS Code with a separate Claude chat there. The Claude session in this folder keeps the docs (README, spec, journal) and reads the code to keep track of progress. It doesn't write code.
+**Why:** I want to build it myself.
+
+### Project docs
+**Decision:** Three docs: `README.md` (what it is, setup later), `PROJECT_SPEC.md` (stack, design, open questions) and this journal.
+
+---
+
+## 2026-12-02: first spec review
+
+### Each profile is read on its own
+**Decision:** Name and company are read fresh from every profile. No batching by company.
+**Why:** It's usually 2–3 people per company, not 10. Reading each profile is simpler and avoids carrying a wrong company over to the next person.
+
+### V1 is fill-only; automatic clicking is V2
+**Decision:** In V1 I click Connect → Add a note myself, then click the extension to fill the note. V2 adds the extension clicking Connect / More → Connect / Add a note.
+**Why:** Get the core (reading the profile, filling the note) working and trusted first, then add automation.
+**Considered:** Doing both at once, with a switch to turn clicking off.
+
+### Stack: Manifest V3, plain JavaScript, no dependencies, loaded unpacked
+**Decision:** As proposed. Not published on the Chrome Web Store.
+**Why:** Manifest V3 is the only format Chrome accepts for new extensions. Plain JavaScript means no build step. It's a personal tool.
+**Considered:** TypeScript. Not worth the compile step for a project this size.
+
+### Started from the toolbar icon only
+**Decision:** Clicking the toolbar icon starts it. No keyboard shortcut.
+
+### Runs only on the tab it was clicked on
+**Decision:** The script runs in the current tab only, only when I click the icon. Uses Chrome's `activeTab` permission, so the extension has no standing access to LinkedIn or any other site.
+**Why:** It's a tool for the page I'm on. It also means nothing runs on LinkedIn in the background.
+**Considered:** A script that loads on every LinkedIn page and checks the address. Not needed.
+
+### Status shows in a popup, not on the LinkedIn page
+**Decision:** Clicking the icon opens a small popup under it: one status line (green "Filled", red "Not filled" with a reason) and a settings button. Nothing is added to LinkedIn's page.
+**Why:** It's small and quiet, and adds nothing to the page that LinkedIn could notice.
+**Considered:** A banner drawn on the LinkedIn page. Dropped.
+
+### Settings: just the template and a pause switch
+**Decision:** The settings view has a text box for the template and a switch to pause the extension. Nothing else.
+**Why:** Keep it minimal. A live preview, placeholder list and character count aren't needed: the template is already under 300 characters, and I see the filled note anyway.
+
+### One template for now; several later, with a default
+**Decision:** V1 has one template. Later: several templates, where the last one chosen stays the default.
+
+### Placeholders `{name}` and `{company}`; nothing else changes
+**Decision:** Only `{name}` and `{company}` are replaced. Every other character of the template stays exactly as written.
+
+### First name only, cleaned up
+**Decision:** Use the first name only. Remove titles (Dr., Mr., Ms., …), credentials (PhD, MBA, …), and nicknames in parentheses: "Robert (Bob) Smith" → Robert.
+**Considered:** Using the nickname (Bob). Decided on the legal first name.
+
+### Company names without legal suffixes
+**Decision:** Remove Inc, LLC, Ltd, Corp and similar from company names.
+**Why:** That's how people write company names in a message.
+
+### Fill even when the company is uncertain
+**Decision:** If the company came from a backup source (Experience or headline), fill anyway and mention it in the green message.
+**Why:** I review every note before sending, so fixing a word is easy.
+
+### Account is Premium; 300-character limit
+**Decision:** Plan for LinkedIn Premium: 300-character notes, no monthly cap on personalized notes to worry about. The template is already under 300.
+
+### Human-like pacing for V2 clicks
+**Decision:** In V2, wait a random amount of time between clicks, about as long as a person takes to move from one button to the next (proposed: 0.7–1.6 s), and wait for each element to appear.
+**Why:** Avoid looking like a script clicking instantly.
+
+### V2 stop cases
+**Decision:** In V2, don't continue if the invite is pending, we're already connected, LinkedIn asks for an email, or there's no Connect option. Show why in red.
+
+### English LinkedIn interface only; name stays "Reachout Tool"
+**Decision:** Find buttons by their English text. Working name "Reachout Tool" kept.
+
+### Update to how the work is split
+**Decision:** There are now two chats. The docs chat (this folder's session) keeps README, spec and journal and writes no code. A separate build chat writes the code when told what to build.
+**Why:** Replaces the earlier plan of me writing all the code myself.
+
+### Popup look: Chrome's own popup, light and minimal (Q-A)
+**Decision:** Use Chrome's built-in extension popup with a light, minimal style. Not see-through.
+**Why:** As far as we know, Chrome draws its popup on a solid background, so true translucency would mean drawing a panel on LinkedIn's page, which adds something LinkedIn could notice.
+**Considered:** A translucent panel on the LinkedIn page. Dropped.
+
+### Popup closes itself after a green "Filled" (Q-B)
+**Decision:** After a green result, the popup closes on its own after about 1.5 seconds. On red it stays open until clicked away.
+**Why:** I move through tabs quickly; I shouldn't have to dismiss it each time.
+
+### No daily counter (Q-C)
+**Decision:** No count of fills per day.
+**Why:** Not needed; I keep track of volume myself.
+
+### Template is pasted into settings, not built in (Q-D)
+**Decision:** On first install the template box is empty, with a hint ("Paste your template, using {name} and {company}"). I paste my message in once; it's stored only in Chrome's settings.
+**Why:** Keeps my personal message out of the project files and git, in case the repo is ever public.
+**Considered:** Writing the message into the code as the starting template. Saves one paste, but puts the message in the repo.
