@@ -111,14 +111,14 @@ After a green result, the popup closes itself after about 1.5 seconds, so you ca
 - Look for LinkedIn's open connection note box. If it isn't there (wrong page, or you haven't clicked Connect → Add a note yet) → red: "open Connect → Add a note first". The extension doesn't check the page address: if the note box is open, that's enough.
 
 ### 7.2 Reading the first name
-- Source: the big name heading at the top of the profile (still on the page behind the Connect dialog).
+- Source: the name heading in the profile's top card (still on the page behind the Connect dialog). Cross-check against the Connect button's label, "Invite *Full Name* to connect". See §13 for where both are found.
 - Remove: titles (Dr., Mr., Mrs., Ms., Prof.), anything after a comma ("Jane Doe, PhD"), credentials (PhD, MBA, …), emoji, pronouns, and nicknames in parentheses.
 - First name = the first word left. For "Robert (Bob) Smith" → **Robert**.
 - If no name is found → red, no fill.
 
 ### 7.3 Reading the company
 Tried in this order; the first one found wins:
-1. **"Current company" link** in the top section of the profile. Most reliable.
+1. **Company line in the top card:** the company shown on the right of the top section, above the school. Most reliable. On the current layout it isn't a link and has no "Current company" label; see §13 for how to find it. People can hide it in their own settings, which is why there are backups.
 2. **Top entry in Experience.**
 3. **Headline**, using the text after " at " or " @ " (e.g. "Engineering Manager at Acme" → Acme).
 
@@ -134,7 +134,7 @@ If the company came from source 2 or 3, still fill, and add "(company from …, 
 
 ## 8. V2: opening the dialog automatically
 
-1. If a visible **Connect** button is there, click it. Otherwise open **More** and click **Connect** in the menu.
+1. If a visible **Connect** button is there, click it. Otherwise open **More** and click **Connect** in the menu. (The More → Connect case hasn't been captured from a real page yet: none of the profiles tried had Connect under More. Capture one before building V2.)
 2. In the dialog, click **Add a note**.
 3. Fill the note as in V1.
 
@@ -162,9 +162,10 @@ Nothing can guarantee LinkedIn won't notice. But it's worth knowing what LinkedI
 ## 10. When LinkedIn changes its layout
 - Symptoms: red "couldn't find …" messages, a wrong name or company, or nothing happening.
 - Fix: update `selectors.js`. To help, `fill.js` logs each step to the developer console (what it searched for and what it found).
-- Some LinkedIn dialogs may be drawn in a separate, hidden part of the page (a "shadow root") that normal lookups don't search. The note-box lookup should search there too. Worth checking in Chrome's developer tools while building M3.
+- The Connect dialog is drawn in a separate, hidden part of the page (a "shadow root") that normal lookups don't search. Confirmed from the sample; see §13.
 
 ## 11. Testing
+- **Saved samples:** `test-pages/` holds real LinkedIn pages saved by hand (full page HTML, element paths, screenshots). It's in `.gitignore` because it contains other people's profiles. Never commit it or copy its contents into code.
 - **By hand, on real profiles:** load the extension unpacked, open Connect → Add a note on a few profiles, click the icon, and check the name, company and note. Then close the dialog instead of sending, unless you meant to send.
 - **Profiles worth trying:** a plain name; a name with "Dr." or ", PhD"; a nickname in parentheses; a company with "Inc." or "LLC"; someone whose current job isn't the first Experience entry; a headline-only profile.
 
@@ -190,6 +191,36 @@ A milestone is a checkpoint: a small piece that works and can be tested on its o
 | M6 | Stop cases | Stops with the right red message on pending, connected, email required and no Connect. |
 
 **Later:** several templates with a default.
+
+## 13. LinkedIn page notes
+
+What one real profile page showed (captured 2026-12-02, LinkedIn's newer profile layout, dark theme, English). Recheck these whenever something stops working. Examples below use made-up names.
+
+**General**
+- **CSS class names are scrambled** (e.g. `ifxjri ifxjw5 …`) and change between LinkedIn releases. Never use them.
+- **More stable hooks:** `aria-label` text, `href` patterns, `id` values and LinkedIn's `componentkey` attributes. Many of these end in a readable name (e.g. `…Topcard`, `…ExperienceTopLevelSection`), so match on the end of the value, not the full string, which contains a per-person ID.
+- **Hidden duplicates:** the page contains duplicate text for other layouts that isn't shown on screen. The sample has both "· 1st" and "· 2nd", and the company appears both under the headline and on the right. Always search inside the specific block (top card, Experience), never the whole page, and prefer the visible copy.
+
+**Top card** (the block with the photo, name and buttons)
+- The block's `componentkey` ends in `Topcard`.
+- **Name:** the `<h2>` inside the top card, holding the full name. A `<p>` with the name also exists in a small header elsewhere on the page; don't use that.
+- **Headline:** a `<p>` right after the name/degree lines, e.g. "Recruiter at Acme".
+- **Company (right side):** a clickable block containing a small icon whose `id` starts with `company-accent`, followed by the company name in a `<p><span>`. The school line below it uses an icon whose `id` starts with `school-accent`. Use the `company-accent` icon to tell which line is the company.
+- **Connect:** a link (`<a>`, not a button) with `aria-label="Invite Jane Doe to connect"` and `href` containing `/preload/custom-invite/?vanityName=`. The label carries the full name, which is useful as a cross-check. Other people's Connect links on the page ("More profiles for you") have the same kind of label, so only look inside the top card.
+- **More:** `aria-label="More"`. The label is also used elsewhere (e.g. the top navigation's menu), so again only look inside the top card.
+
+**Experience section**
+- Its `componentkey` ends in `ExperienceTopLevelSection`. It's loaded later than the top card ("lazy"), so it may not exist yet.
+- The first entry's text runs: job title, company, dates, location. People with several roles at one company may be grouped differently. Not seen in the sample yet.
+
+**Connect dialog (V1 depends on this)**
+- Step 1 dialog: "Add a note to your invitation?" with **Add a note** and **Send without a note** buttons.
+- Step 2 dialog: "Add a note to your invitation" with the note box (placeholder "Ex: We know each other from…"), a `0/300` counter, and **Cancel** / **Send**. Send stays disabled until there's text.
+- **The dialog lives inside a shadow root.** The page has `<div id="interop-outlet">`, and the dialog is inside its `shadowRoot`. The note box is the `<textarea id="custom-message">` in there. A normal `document.querySelector('#custom-message')` won't find it; the lookup must go through `#interop-outlet`'s `shadowRoot`. This is also why the saved HTML doesn't contain the dialog.
+
+**Not captured yet**
+- A profile with Connect under **More** (needed for V2 only).
+- A profile with several roles at the same company, or with the top-card company hidden (only matters for backup sources 2 and 3).
 
 ---
 

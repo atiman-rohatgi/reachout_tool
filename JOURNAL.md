@@ -129,3 +129,12 @@ A log of decisions for this project: what was decided, why, and what else was co
 **Decision:** On first install the template box is empty, with a hint ("Paste your template, using {name} and {company}"). I paste my message in once; it's stored only in Chrome's settings.
 **Why:** Keeps my personal message out of the project files and git, in case the repo is ever public.
 **Considered:** Writing the message into the code as the starting template. Saves one paste, but puts the message in the repo.
+
+### Real LinkedIn page samples, kept out of git
+**Decision:** Before building, I saved one real profile page by hand (full page HTML, element paths for the name and note box, screenshots) into `test-pages/`. Added a `.gitignore` that excludes `test-pages/` (plus `.DS_Store`, editor folders, packed extension files).
+**Why:** Gives the build real page structure instead of guesses. The samples contain other people's profiles, so they never go into git.
+**Findings** (written up in PROJECT_SPEC.md §13): the Connect dialog is inside a shadow root (`#interop-outlet`); the note box is `textarea#custom-message`; the name is an `<h2>` in the top card; the top-card company has no "Current company" label any more, so company source #1 in the spec was reworded to the company line on the right of the top card.
+
+### More → Connect sample deferred to V2
+**Decision:** No sample of a profile with Connect under More. On the 2–3 profiles tried, Connect was always the first button.
+**Why:** V1 doesn't click Connect, so it isn't needed yet. Capture one before building V2.
