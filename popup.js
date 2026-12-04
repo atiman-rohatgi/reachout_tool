@@ -18,6 +18,7 @@ const el = {
 };
 
 let saveNoteTimer = null;
+let lastStatus = null; // last result shown, so Back doesn't run the script again
 
 function loadSettings() {
   return chrome.storage.sync.get(DEFAULTS);
@@ -27,12 +28,50 @@ function showStatus(text) {
   el.status.textContent = text;
 }
 
+// Red messages for each reason fill.js can report.
+const REASONS = {
+  'no-name': 'couldn’t find the name',
+  'no-company': 'couldn’t find the company',
+};
+
+// M2: read the name and company from the current tab and show them. No filling yet.
+async function run() {
+  const { paused } = await loadSettings();
+  if (paused) {
+    showStatus('⏸ Paused');
+    return;
+  }
+
+  showStatus('Reading…');
+  try {
+    const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+    const [injection] = await chrome.scripting.executeScript({
+      target: { tabId: tab.id },
+      files: ['selectors.js', 'fill.js'],
+    });
+    const result = injection?.result;
+
+    if (result?.ok) {
+      const note = result.companySource === 'top card'
+        ? ''
+        : ` (company from ${result.companySource}, please check)`;
+      lastStatus = `🟢 Found: ${result.firstName} · ${result.company}${note}`;
+    } else {
+      lastStatus = `🔴 Not found: ${REASONS[result?.reason] ?? 'something went wrong (see the tab’s console)'}`;
+    }
+  } catch (err) {
+    // e.g. chrome:// pages and the Chrome Web Store, where extensions can't run
+    lastStatus = `🔴 Can’t run on this page (${err.message})`;
+  }
+  showStatus(lastStatus);
+}
+
 async function showStatusView() {
   el.settingsView.hidden = true;
   el.statusView.hidden = false;
   const { paused } = await loadSettings();
-  // Filling is added in M2–M3. For now the status view only reports the pause state.
-  showStatus(paused ? '⏸ Paused' : 'Ready. Filling isn’t built yet.');
+  if (paused) showStatus('⏸ Paused');
+  else showStatus(lastStatus ?? 'Not paused. Click the icon again to run.');
 }
 
 async function showSettingsView() {
@@ -75,4 +114,4 @@ el.back.addEventListener('click', showStatusView);
 el.save.addEventListener('click', saveTemplate);
 el.paused.addEventListener('change', savePaused);
 
-showStatusView();
+run();

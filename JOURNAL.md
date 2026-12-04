@@ -152,3 +152,19 @@ A log of decisions for this project: what was decided, why, and what else was co
 **Decision:** The settings view shows a "← Back" button at the top that returns to the status view. The gear button only opens settings.
 **Why:** A Back button is easier to find than a gear that also takes you back.
 **Considered:** The gear button toggling between the two views; Save also returning to the status view.
+
+### Name: the heading wins, the Connect label is the backup (M2)
+**Decision:** The first name comes from the top card's name heading. The Connect link's label ("Invite Jane Doe to connect") is the cross-check: if the two disagree, the heading is used and a warning goes to the console. If the heading gives nothing, the label is used instead.
+**Considered:** Showing red and not filling when they disagree; using the heading only, with the label just logged.
+
+### Company from the headline stops at the first separator (M2)
+**Decision:** When the company comes from the headline, take the text after " at " or "@" and stop at the first separator (| • · , – — " - " or "("). "Recruiter at Acme | Hiring engineers" → Acme. The green message still says "company from headline, please check".
+**Considered:** Taking everything after "at".
+
+---
+
+## 2026-12-03
+
+### Company names: drop brackets and "+ N more" (M2)
+**Decision:** Anything in brackets is removed from the company name ("Acme Research (ARC)" → "Acme Research"). When the top-card company line shows several current jobs ("Acme + 2 more"), only the first company is kept.
+**Why:** Found while testing M2 on real profiles: the abbreviation and the "+ 2 more" don't belong in a message.
