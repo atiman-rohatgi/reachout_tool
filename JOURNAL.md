@@ -168,3 +168,15 @@ A log of decisions for this project: what was decided, why, and what else was co
 ### Company names: drop brackets and "+ N more" (M2)
 **Decision:** Anything in brackets is removed from the company name ("Acme Research (ARC)" → "Acme Research"). When the top-card company line shows several current jobs ("Acme + 2 more"), only the first company is kept.
 **Why:** Found while testing M2 on real profiles: the abbreviation and the "+ 2 more" don't belong in a message.
+
+### No template saved: red, pointing to settings (M3)
+**Decision:** If no template is saved when the icon is clicked, show red "Not filled: add your template in settings first" and don't read or fill anything.
+**Considered:** Also switching the popup straight to the settings view.
+
+### Text already in the note box gets replaced (M3)
+**Decision:** If the note box already has text, the filled template replaces it. Clicking the icon again simply refills; edits made in the box are lost.
+**Considered:** Showing red and leaving the box alone, so it has to be cleared by hand before refilling.
+
+### The build chat writes the README setup section (M4)
+**Decision:** The setup steps in README.md were written by the build chat.
+**Considered:** Handing the text to the docs chat to add.

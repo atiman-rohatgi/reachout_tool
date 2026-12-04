@@ -1,12 +1,17 @@
-// Runs in the LinkedIn tab when you click the extension icon. popup.js injects
-// selectors.js first, then this file. The value of the last expression (the
-// object returned below) is what popup.js receives.
+// Runs in the LinkedIn tab when you click the extension icon. popup.js first sets
+// globalThis.ReachoutInput = { template }, then injects selectors.js and this file.
+// The value of the last expression (the object returned below) is what popup.js
+// receives.
 //
-// M2: reads the first name and company and reports them. It doesn't fill anything.
-// Every step is logged to the tab's console with the prefix [Reachout].
+// Steps: find the open note box → read first name and company → fill the template
+// into the note box. It never clicks anything. Every step is logged to the tab's
+// console with the prefix [Reachout].
 
 (() => {
   const S = globalThis.ReachoutSelectors;
+  const { template } = globalThis.ReachoutInput ?? {};
+  delete globalThis.ReachoutInput; // don't leave the template lying around in the tab
+  const NOTE_LIMIT = 300; // LinkedIn Premium's note limit
   const log = (...args) => console.log('[Reachout]', ...args);
   const warn = (...args) => console.warn('[Reachout]', ...args);
 
@@ -137,12 +142,64 @@
     return null;
   }
 
+  // ---------- filling ----------
+
+  // Only {name} and {company} change; every other character stays as written.
+  // (Function replacers, so "$" in a name or company is inserted literally.)
+  function fillTemplate(first, company) {
+    return template.replaceAll('{name}', () => first).replaceAll('{company}', () => company);
+  }
+
+  // Put the text in the way pasting would, so LinkedIn registers it and enables Send.
+  // First try the browser's own "insert text" command, which replaces the selection
+  // and fires a real input event. If that doesn't take, set the value directly and
+  // fire the input event ourselves. Either way, make sure an input event was fired.
+  function putText(box, text) {
+    let inputEvents = 0;
+    const countInput = () => { inputEvents += 1; };
+    box.addEventListener('input', countInput);
+
+    box.focus();
+    box.select(); // replace whatever is already in the box
+    let inserted = false;
+    try {
+      inserted = document.execCommand('insertText', false, text) && box.value === text;
+    } catch (err) {
+      log('Fill: insertText command threw:', err.message);
+    }
+    log('Fill: browser insertText command →', inserted ? 'worked' : 'did not take, setting the value directly');
+
+    if (!inserted) {
+      // Use the native setter so a framework watching the value sees the change.
+      const setValue = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set;
+      setValue.call(box, text);
+    }
+    if (inputEvents === 0) {
+      box.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
+      log('Fill: fired an input event');
+    } else {
+      log('Fill: input event fired by the browser');
+    }
+
+    box.removeEventListener('input', countInput);
+    box.setSelectionRange(text.length, text.length); // cursor at the end, ready to edit
+    box.focus();
+    return box.value === text;
+  }
+
   // ---------- run ----------
 
-  log('---- Reachout Tool: reading the profile ----');
+  log('---- Reachout Tool: filling the note ----');
 
+  if (!template || !template.trim()) {
+    log('Template: none saved.');
+    return { ok: false, reason: 'no-template' };
+  }
+
+  const noteBox = S.noteBox();
   log('Note box: looked for textarea#custom-message inside #interop-outlet\'s shadow root →',
-    S.noteBox() ? 'found' : 'not found (not used until M3)');
+    noteBox ? 'found' : 'not found');
+  if (!noteBox) return { ok: false, reason: 'no-note-box' };
 
   const topCard = S.topCard();
   log(`Top card: looked for ${S.TOP_CARD} →`, topCard ? 'found' : 'not found');
@@ -163,6 +220,20 @@
   const cleaned = cleanCompany(company.raw);
   if (cleaned !== company.raw) log(`Company: cleaned up "${company.raw}" → "${cleaned}"`);
 
-  log(`Result: "${name.first}" · "${cleaned}" (company from ${company.source})`);
-  return { ok: true, firstName: name.first, company: cleaned, companySource: company.source };
+  log(`Read: "${name.first}" · "${cleaned}" (company from ${company.source})`);
+  const found = { firstName: name.first, company: cleaned, companySource: company.source };
+
+  const note = fillTemplate(name.first, cleaned);
+  log(`Fill: filled note is ${note.length} characters (limit ${NOTE_LIMIT})`);
+  if (note.length > NOTE_LIMIT) {
+    log('Result: too long, not filled.');
+    return { ok: false, reason: 'too-long', length: note.length, ...found };
+  }
+
+  if (noteBox.value) log('Fill: the note box already had text; replacing it.');
+  const filled = putText(noteBox, note);
+  log('Result:', filled ? 'filled. Review the note and click Send yourself.' : 'the note box did not take the text.');
+  if (!filled) return { ok: false, reason: 'not-accepted', ...found };
+
+  return { ok: true, ...found };
 })();

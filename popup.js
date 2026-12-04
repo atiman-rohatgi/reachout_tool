@@ -1,9 +1,14 @@
-// Popup: status view and settings view.
+// Popup: opens when you click the toolbar icon.
+// - Status view: runs fill.js (with selectors.js) in the current tab right away and
+//   shows one line: Filled (green), Not filled + reason (red) or Paused.
+// - Settings view: template box and pause switch.
+//
 // Settings live in chrome.storage.sync:
 //   template (string)  - saved exactly as typed, only when Save is clicked
 //   paused   (boolean) - saved as soon as the switch is flipped
 
 const DEFAULTS = { template: '', paused: false };
+const CLOSE_AFTER_GREEN_MS = 1500;
 
 const el = {
   statusView: document.getElementById('status-view'),
@@ -29,41 +34,70 @@ function showStatus(text) {
 }
 
 // Red messages for each reason fill.js can report.
-const REASONS = {
-  'no-name': 'couldn’t find the name',
-  'no-company': 'couldn’t find the company',
-};
+function redReason(result) {
+  switch (result?.reason) {
+    case 'no-template': return 'add your template in settings first';
+    case 'no-note-box': return 'open Connect → Add a note first';
+    case 'no-name': return 'couldn’t find the name';
+    case 'no-company': return 'couldn’t find the company';
+    case 'too-long': return `the note would be ${result.length} characters (limit 300)`;
+    case 'not-accepted': return 'the note box didn’t take the text';
+    default: return 'something went wrong (see the tab’s console)';
+  }
+}
 
-// M2: read the name and company from the current tab and show them. No filling yet.
+// Click → run the fill script in the current tab → show green or red.
 async function run() {
-  const { paused } = await loadSettings();
+  const { paused, template } = await loadSettings();
   if (paused) {
     showStatus('⏸ Paused');
     return;
   }
+  if (!template.trim()) {
+    lastStatus = `🔴 Not filled: ${redReason({ reason: 'no-template' })}`;
+    showStatus(lastStatus);
+    return;
+  }
 
-  showStatus('Reading…');
+  showStatus('Filling…');
+  let green = false;
   try {
     const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+    const target = { tabId: tab.id };
+    // Hand the template to fill.js, then run the lookups and the fill.
+    await chrome.scripting.executeScript({
+      target,
+      func: (input) => { globalThis.ReachoutInput = input; },
+      args: [{ template }],
+    });
     const [injection] = await chrome.scripting.executeScript({
-      target: { tabId: tab.id },
+      target,
       files: ['selectors.js', 'fill.js'],
     });
     const result = injection?.result;
 
     if (result?.ok) {
-      const note = result.companySource === 'top card'
+      const check = result.companySource === 'top card'
         ? ''
         : ` (company from ${result.companySource}, please check)`;
-      lastStatus = `🟢 Found: ${result.firstName} · ${result.company}${note}`;
+      lastStatus = `🟢 Filled: ${result.firstName} · ${result.company}${check}`;
+      green = true;
     } else {
-      lastStatus = `🔴 Not found: ${REASONS[result?.reason] ?? 'something went wrong (see the tab’s console)'}`;
+      lastStatus = `🔴 Not filled: ${redReason(result)}`;
     }
   } catch (err) {
     // e.g. chrome:// pages and the Chrome Web Store, where extensions can't run
     lastStatus = `🔴 Can’t run on this page (${err.message})`;
   }
   showStatus(lastStatus);
+
+  // Green: close by itself so you can go straight to the note.
+  // Red: stays open until you click away. Not closed if you opened settings meanwhile.
+  if (green) {
+    setTimeout(() => {
+      if (el.settingsView.hidden) window.close();
+    }, CLOSE_AFTER_GREEN_MS);
+  }
 }
 
 async function showStatusView() {
