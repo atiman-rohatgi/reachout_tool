@@ -143,7 +143,7 @@ If the company came from source 2 or 3, still fill, and add "(company from …, 
 
 ## 8. V2: opening the dialog automatically
 
-1. If a visible **Connect** button is there, click it. Otherwise open **More** and click **Connect** in the menu. (The More → Connect case hasn't been captured from a real page yet: none of the profiles tried had Connect under More. Capture one before building V2.)
+1. If a visible **Connect** button is there, click it. Otherwise open **More** and click **Connect** in the menu. (The More → Connect case is partly captured: see §13, "More menu" and "Not captured yet".)
 2. In the dialog, click **Add a note**.
 3. Fill the note as in V1.
 
@@ -203,20 +203,29 @@ A milestone is a checkpoint: a small piece that works and can be tested on its o
 
 ## 13. LinkedIn page notes
 
-What one real profile page showed (captured 2026-12-02, LinkedIn's newer profile layout, dark theme, English). Recheck these whenever something stops working. Examples below use made-up names.
+What real profile pages showed. Profile 1: Connect visible, captured 2026-12-02. Profile 2: Connect under More, captured 2026-12-03. Both use LinkedIn's newer profile layout, dark theme, English. Recheck these whenever something stops working. Examples below use made-up names.
 
 **General**
-- **CSS class names are scrambled** (e.g. `ifxjri ifxjw5 …`) and change between LinkedIn releases. Never use them.
+- **CSS class names are scrambled** (e.g. `ifxjri ifxjw5 …`) and change between LinkedIn releases. Never use them. Confirmed: between the two captures, one day apart, every class name's prefix changed (`ifx…` → `i5r…`).
+- **Generated ids** like `_r_88_` are also created fresh on each load. Never use them either.
 - **More stable hooks:** `aria-label` text, `href` patterns, `id` values and LinkedIn's `componentkey` attributes. Many of these end in a readable name (e.g. `…Topcard`, `…ExperienceTopLevelSection`), so match on the end of the value, not the full string, which contains a per-person ID.
 - **Hidden duplicates:** the page contains duplicate text for other layouts that isn't shown on screen. The sample has both "· 1st" and "· 2nd", and the company appears both under the headline and on the right. Always search inside the specific block (top card, Experience), never the whole page, and prefer the visible copy.
 
 **Top card** (the block with the photo, name and buttons)
 - The block's `componentkey` ends in `Topcard`.
 - **Name:** the `<h2>` inside the top card, holding the full name. A `<p>` with the name also exists in a small header elsewhere on the page; don't use that.
-- **Headline:** a `<p>` right after the name/degree lines, e.g. "Recruiter at Acme".
+- **Headline:** a `<p>` right after the name/degree lines, e.g. "Recruiter at Acme" or "Talent Operations @ Acme" (both forms seen). Profile 2 also has a hidden "Acme · University of Somewhere" line after it; the visible-first rule skips it.
 - **Company (right side):** a clickable block containing a small icon whose `id` starts with `company-accent`, followed by the company name in a `<p><span>`. The school line below it uses an icon whose `id` starts with `school-accent`. Use the `company-accent` icon to tell which line is the company.
 - **Connect:** a link (`<a>`, not a button) with `aria-label="Invite Jane Doe to connect"` and `href` containing `/preload/custom-invite/?vanityName=`. The label carries the full name, which is useful as a cross-check. Other people's Connect links on the page ("More profiles for you") have the same kind of label, so only look inside the top card.
-- **More:** `aria-label="More"`. The label is also used elsewhere (e.g. the top navigation's menu), so again only look inside the top card.
+  - **Connect isn't always there.** On profile 2 (3rd-degree, with **Message · Follow · More** as the buttons), the top card has no Connect link at all, not even a hidden copy. So the name cross-check from the Connect label isn't available on those profiles, and the heading alone is used (V1 already handles this). For V2, "no Connect link in the top card" means: look under More.
+- **More:** a `<button type="button" aria-label="More" aria-expanded="false">` with a "…" icon (`id="ellipses-horizontal-fill-small"`). The label is also used elsewhere (e.g. the top navigation's menu), so only look inside the top card. `aria-expanded` is presumably `"true"` while the menu is open (not confirmed).
+- **Follow:** `<button aria-label="Follow Jane Doe">` on profiles where Follow replaces Connect.
+
+**More menu (V2)**
+- The menu **isn't in the page until More is clicked**. It's then added outside the top card, in a container with a generated id (`_r_88_` in the capture), so it can't be found by id, and lookups must not be limited to the top card.
+- Items seen, in order: Send profile in a message · Save to PDF · **Connect** · Report *First name* · Block *First name* · About this member.
+- The **Connect** item is a link (`<a>`) whose visible text is a `<p>Connect</p>`. Its other attributes (`href`, `aria-label`, `role`) aren't captured yet.
+- The "Report *First name*" item shows LinkedIn's own idea of the first name, a possible extra cross-check in V2.
 
 **Experience section**
 - Its `componentkey` ends in `ExperienceTopLevelSection`. It's loaded later than the top card ("lazy"), so it may not exist yet.
@@ -230,8 +239,12 @@ What one real profile page showed (captured 2026-12-02, LinkedIn's newer profile
 - **The dialog lives inside a shadow root.** The page has `<div id="interop-outlet">`, and the dialog is inside its `shadowRoot`. The note box is the `<textarea id="custom-message">` in there. A normal `document.querySelector('#custom-message')` won't find it; the lookup must go through `#interop-outlet`'s `shadowRoot`. This is also why the saved HTML doesn't contain the dialog.
 
 **Not captured yet**
-- A profile with Connect under **More** (needed for V2 only).
-- A profile with several roles at the same company, or with the top-card company hidden (only matters for backup sources 2 and 3).
+- For V2, from a Connect-under-More profile:
+  - the open **More menu's HTML**, to see its container and the Connect item's attributes (`href`, `aria-label`, `role`);
+  - the **Add a note** button in the first dialog (JS path and outerHTML), not captured on either profile;
+  - the **note box** after More → Connect, to confirm it's the same `#interop-outlet` shadow root as on profile 1.
+- V2 stop cases: a pending invite, a 1st-degree connection, a Follow-only profile (no Connect even under More), the email-required dialog.
+- A profile with several roles at the same company, or with the top-card company hidden (only matters for backup company sources 2 and 3).
 
 ---
 

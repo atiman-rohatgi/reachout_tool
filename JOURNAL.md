@@ -188,3 +188,8 @@ A log of decisions for this project: what was decided, why, and what else was co
 ### Experience company without a logo: cut at " · " (M4 real use)
 **Decision:** When the company comes from the first Experience entry's second line (the entry has no logo), cut it at the first " · ": "Acme · Full-time" → "Acme".
 **Why:** That line can carry the job type after the company name.
+
+### Profile 2 captured: Connect under More (for V2)
+**What:** Saved a 3rd-degree profile whose buttons are Message · Follow · More, with Connect inside the More menu (page HTML, a screenshot with the menu open, JS paths for the More button and the menu's Connect item). Findings are in PROJECT_SPEC.md §13.
+**Learned:** LinkedIn's class names changed completely in one day, which confirms the rule never to use them. The More menu only exists after it's opened and sits outside the top card under a generated id. On these profiles the top card has no Connect link at all, so for V2 "no Connect link in the top card" means look under More.
+**Still to capture before V2:** the open menu's HTML, the Add a note button, the note box after More → Connect, and the stop cases.
