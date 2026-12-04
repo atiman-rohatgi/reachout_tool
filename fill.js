@@ -124,7 +124,9 @@
         const fromLogo = S.entryLogoCompany(entry);
         const lines = S.entryLines(entry);
         log('Company 2/3: first Experience entry lines →', lines, '| logo label →', fromLogo || 'none');
-        const name = fromLogo || lines[1] || '';
+        // Without a logo, the company is the second line, which can carry the job
+        // type after a dot: "Acme · Full-time" → "Acme".
+        const name = fromLogo || (lines[1] ?? '').split(' · ')[0].trim();
         if (name) return { raw: name, source: 'Experience' };
       } else {
         log('Company 2/3: no entries in the Experience section.');

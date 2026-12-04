@@ -1,6 +1,6 @@
 # Project Spec: Reachout Tool
 
-Status: **agreed, ready to build V1** (no open questions). Decisions and the reasons behind them are logged in [JOURNAL.md](JOURNAL.md). Items still marked *(proposed)* are my recommendation, waiting for your yes.
+Status: **V1 built** (M0–M4, 2026-12-03), now in real use. V2 not started. Decisions and the reasons behind them are logged in [JOURNAL.md](JOURNAL.md). Items still marked *(proposed)* are my recommendation, waiting for your yes.
 
 ---
 
@@ -95,7 +95,11 @@ Clicking the icon opens a small panel at the top right, under the icon. It start
   - 🟢 **Filled:** Jane · Acme
   - 🟢 **Filled:** Jane · Acme (company from headline, please check)
   - 🔴 **Not filled:** open Connect → Add a note first
-  - 🔴 **Not filled:** couldn't find the name
+  - 🔴 **Not filled:** couldn't find the name / couldn't find the company
+  - 🔴 **Not filled:** add your template in settings first
+  - 🔴 **Not filled:** the note would be N characters (limit 300)
+  - 🔴 **Not filled:** the note box didn't take the text
+  - 🔴 **Can't run on this page** (`chrome://` pages and the Chrome Web Store)
   - ⏸ **Paused**
 - **Settings button** (gear icon). It switches the popup to the settings view:
   - **← Back** button at the top, which returns to the status view.
@@ -112,7 +116,7 @@ After a green result, the popup closes itself after about 1.5 seconds, so you ca
 - Look for LinkedIn's open connection note box. If it isn't there (wrong page, or you haven't clicked Connect → Add a note yet) → red: "open Connect → Add a note first". The extension doesn't check the page address: if the note box is open, that's enough.
 
 ### 7.2 Reading the first name
-- Source: the name heading in the profile's top card (still on the page behind the Connect dialog). Cross-check against the Connect button's label, "Invite *Full Name* to connect". See §13 for where both are found.
+- Source: the name heading in the profile's top card (still on the page behind the Connect dialog). Cross-check against the Connect button's label, "Invite *Full Name* to connect". If the two disagree, the heading wins and a warning goes to the console; if the heading gives nothing, the label is used. See §13 for where both are found.
 - Remove: titles (Dr., Mr., Mrs., Ms., Prof.), anything after a comma ("Jane Doe, PhD"), credentials (PhD, MBA, …), emoji, pronouns, and nicknames in parentheses.
 - First name = the first word left. For "Robert (Bob) Smith" → **Robert**.
 - If no name is found → red, no fill.
@@ -121,14 +125,18 @@ After a green result, the popup closes itself after about 1.5 seconds, so you ca
 Tried in this order; the first one found wins:
 1. **Company line in the top card:** the company shown on the right of the top section, above the school. Most reliable. On the current layout it isn't a link and has no "Current company" label; see §13 for how to find it. People can hide it in their own settings, which is why there are backups.
 2. **Top entry in Experience.**
-3. **Headline**, using the text after " at " or " @ " (e.g. "Engineering Manager at Acme" → Acme).
+3. **Headline**, using the text after " at " or " @ ", cut at the first separator (`|`, `•`, `·`, `,`, `–`, `—`, ` - `, `(`). E.g. "Engineering Manager at Acme | Hiring" → Acme.
+
+If the top-card line shows several current jobs ("Acme + 2 more"), only the first company is kept. Anything in brackets is removed ("Acme Research (ARC)" → "Acme Research").
 
 Then remove legal suffixes: Inc, LLC, Ltd, Corp, Corporation, Co, GmbH, PLC, etc. ("Acme, Inc." → "Acme").
 
 If the company came from source 2 or 3, still fill, and add "(company from …, please check)" to the green message. If no company is found at all → red, no fill.
 
 ### 7.4 Filling
+- If no template is saved, show red ("add your template in settings first") and do nothing else.
 - Replace `{name}` and `{company}`. Nothing else in the template changes.
+- If the note box already has text, it's replaced. Clicking the icon again simply refills, and any edits made in the box are lost.
 - Put the text into the note box the way typing or pasting would, so LinkedIn registers it and Send becomes clickable. (Setting the text alone isn't enough; the script must also send the "input" signal a browser sends when you type.)
 - Leave the cursor in the note box so you can edit right away.
 - Safety check: if the filled note is over 300 characters (the Premium limit), show red instead of letting LinkedIn cut it off. Your template is already under 300, so this only matters for very long company names.
@@ -176,13 +184,13 @@ A milestone is a checkpoint: a small piece that works and can be tested on its o
 
 **V1**
 
-| # | Milestone | What gets built | Done when |
-|---|---|---|---|
-| M0 | Skeleton | `manifest.json`, an empty popup, icons | The extension loads in Chrome and clicking the icon opens the popup. |
-| M1 | Settings | The settings view: template box, Save, pause switch | The template and pause setting save, and are still there after closing Chrome. |
-| M2 | Reading the profile | `selectors.js` and the reading half of `fill.js` | Clicking the icon on a profile shows "Jane · Acme" in the popup (no filling yet), correct on ~10 different profiles. |
-| M3 | Filling | The filling half of `fill.js`, green and red messages | With the note box open, clicking fills it correctly, Send becomes clickable, and each failure shows the right red message. |
-| M4 | Wrap-up V1 | README setup steps, cleanup | You use it for real for a few days. |
+| # | Milestone | What gets built | Done when | Status |
+|---|---|---|---|---|
+| M0 | Skeleton | `manifest.json`, an empty popup, icons | The extension loads in Chrome and clicking the icon opens the popup. | ✅ 2026-12-02 |
+| M1 | Settings | The settings view: template box, Save, pause switch | The template and pause setting save, and are still there after closing Chrome. | ✅ 2026-12-02 |
+| M2 | Reading the profile | `selectors.js` and the reading half of `fill.js` | Clicking the icon on a profile shows "Jane · Acme" in the popup (no filling yet), correct on ~10 different profiles. | ✅ 2026-12-03 |
+| M3 | Filling | The filling half of `fill.js`, green and red messages | With the note box open, clicking fills it correctly, Send becomes clickable, and each failure shows the right red message. | ✅ 2026-12-03 |
+| M4 | Wrap-up V1 | README setup steps, cleanup | You use it for real for a few days. | Built 2026-12-03; real-use check in progress |
 
 **V2**
 
@@ -212,6 +220,8 @@ What one real profile page showed (captured 2026-12-02, LinkedIn's newer profile
 
 **Experience section**
 - Its `componentkey` ends in `ExperienceTopLevelSection`. It's loaded later than the top card ("lazy"), so it may not exist yet.
+- Each job is a block whose `componentkey` starts with `entity-collection-item`. The first one is the top entry.
+- Each entry's company logo has `role="img"` and `aria-label="Acme logo"`, the cleanest source for the company name.
 - The first entry's text runs: job title, company, dates, location. People with several roles at one company may be grouped differently. Not seen in the sample yet.
 
 **Connect dialog (V1 depends on this)**

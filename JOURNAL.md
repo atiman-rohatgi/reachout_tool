@@ -180,3 +180,11 @@ A log of decisions for this project: what was decided, why, and what else was co
 ### The build chat writes the README setup section (M4)
 **Decision:** The setup steps in README.md were written by the build chat.
 **Considered:** Handing the text to the docs chat to add.
+
+### V1 built (M0–M4)
+**Status:** All V1 milestones are built and committed (M0–M1 on 2026-12-02, M2–M4 on 2026-12-03). M4's "use it for real for a few days" check is in progress. PROJECT_SPEC.md now matches what was built (red messages, name and company rules, replacing existing note text, Experience lookups) and marks the milestones done.
+**Next:** real-use check, then V2 (first capture a profile with Connect under More).
+
+### Experience company without a logo: cut at " · " (M4 real use)
+**Decision:** When the company comes from the first Experience entry's second line (the entry has no logo), cut it at the first " · ": "Acme · Full-time" → "Acme".
+**Why:** That line can carry the job type after the company name.
