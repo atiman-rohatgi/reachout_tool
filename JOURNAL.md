@@ -193,3 +193,24 @@ A log of decisions for this project: what was decided, why, and what else was co
 **What:** Saved a 3rd-degree profile whose buttons are Message · Follow · More, with Connect inside the More menu (page HTML, a screenshot with the menu open, JS paths for the More button and the menu's Connect item). Findings are in PROJECT_SPEC.md §13.
 **Learned:** LinkedIn's class names changed completely in one day, which confirms the rule never to use them. The More menu only exists after it's opened and sits outside the top card under a generated id. On these profiles the top card has no Connect link at all, so for V2 "no Connect link in the top card" means look under More.
 **Still to capture before V2:** the open menu's HTML, the Add a note button, the note box after More → Connect, and the stop cases.
+
+---
+
+## 2026-12-05
+
+### V1 done
+**Status:** Used V1 for real over a few days and it worked well, so M4's check is passed and V1 is closed. Next is V2.
+
+### M5 and M6 built together
+**Decision:** Build V2's two milestones (opening the dialog, and the stop cases) in one go, so the whole flow can be tested at once.
+**Why:** They're small and closely linked, and testing them together is quicker.
+
+### Stop cases built without samples: only click what's clearly recognized
+**Decision:** No page samples for pending, already connected, Follow-only or email required. Instead V2 only ever clicks something it positively recognizes: this person's Connect (top card, or under More), then Add a note. If it can't find one, or something it doesn't expect shows up after a click, it stops, clicks nothing more, and shows red with what it was looking for.
+**Why:** Those profiles are hard to find on purpose. They all show up as "no Connect found" or "Add a note didn't appear", so the safe rule covers them without knowing exactly what each looks like.
+**Considered:** Capturing a sample of each case first. Can be done later if a red message turns out to be confusing.
+
+### "Also connect?" switch in settings (first called "Open Connect for me")
+**Decision:** Settings get a switch called **Also connect?**, on by default. On: clicking the icon opens Connect (or More → Connect) → Add a note, then fills (V2). Off: clicking the icon only fills an already open note box (V1). Either way, if the note box is already open, it just fills. Built together with M5 and M6.
+**Why:** If the automatic clicking stops working, or LinkedIn seems to react to it, I can drop back to fill-only without touching the code.
+**Considered:** No switch, V2 only.

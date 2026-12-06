@@ -1,6 +1,6 @@
 # Project Spec: Reachout Tool
 
-Status: **V1 built** (M0–M4, 2026-12-03), now in real use. V2 not started. Decisions and the reasons behind them are logged in [JOURNAL.md](JOURNAL.md). Items still marked *(proposed)* are my recommendation, waiting for your yes.
+Status: **V1 done** (M0–M4; real-use check passed 2026-12-05). **V2 being built** (M5 + M6 + the "Also connect?" switch, together). Decisions and the reasons behind them are logged in [JOURNAL.md](JOURNAL.md). Items still marked *(proposed)* are my recommendation, waiting for your yes.
 
 ---
 
@@ -12,7 +12,7 @@ Cut the copy, paste and edit work out of sending a personalized LinkedIn connect
 
 **V1:** same up to the note box. Then, for each person: click the extension icon → the note is filled → review → Send.
 
-**V2:** for each person: click the extension icon → it opens Connect → Add a note and fills it → review → Send. That's two clicks per person.
+**V2:** for each person: click the extension icon → it opens Connect → Add a note and fills it → review → Send. That's two clicks per person. A settings switch, **Also connect?**, turns this off to go back to V1.
 
 Every profile is read on its own. There's no batching by company: name and company are read fresh from each profile.
 
@@ -20,8 +20,8 @@ Every profile is read on its own. There's no batching by company: name and compa
 
 | Version | What it does |
 |---|---|
-| **V1** (building now) | You click Connect → Add a note yourself. Clicking the extension icon reads the first name and company and fills the template into the note box. |
-| **V2** | The extension also clicks Connect (or More → Connect) and Add a note, with human-like pauses between clicks, then fills the note. It stops on pending, already connected, email required, or no Connect option. |
+| **V1** (done) | You click Connect → Add a note yourself. Clicking the extension icon reads the first name and company and fills the template into the note box. |
+| **V2** (building now) | The extension also clicks Connect (or More → Connect) and Add a note, with human-like pauses between clicks, then fills the note. It stops on pending, already connected, email required, or no Connect option. Can be turned off with the **Also connect?** switch. |
 | **Later** | Several templates, with one chosen as the default (whichever you picked last stays the default). |
 
 ## 3. Scope
@@ -30,6 +30,11 @@ Every profile is read on its own. There's no batching by company: name and compa
 - One saved note template with `{name}` and `{company}` placeholders.
 - A pause switch, to turn the extension off without uninstalling it.
 - On click: read first name and current company, fill the template into the open note box, report filled (green) or failed (red).
+
+**In scope (V2)**
+- On click, with the note box not open yet: open Connect (or More → Connect) → Add a note, then fill as in V1.
+- Stop with red, without further clicks, when that can't be done safely (§8).
+- An **Also connect?** switch in settings, on by default, to turn the automatic clicking off.
 
 **Out of scope (always)**
 - Clicking Send.
@@ -44,7 +49,7 @@ Every profile is read on its own. There's no batching by company: name and compa
 |---|---|---|
 | Platform | Chrome extension, **Manifest V3** | The standard and only option: Chrome no longer accepts new extensions in the older format (V2). "Manifest" is the `manifest.json` file every extension has, which tells Chrome what the extension is and what it may do. |
 | Language | **Plain JavaScript** | No TypeScript, no framework, no build step. Edit a file, reload the extension in `chrome://extensions`, test. |
-| Storage | `chrome.storage.sync` | Holds the template and the pause setting. Syncs across Chrome installs where you're signed in. |
+| Storage | `chrome.storage.sync` | Holds the template, the pause setting and the "Also connect?" setting. Syncs across Chrome installs where you're signed in. |
 | UI | Chrome's extension popup (the small panel under the toolbar icon) | Nothing is added to the LinkedIn page itself. See §6. |
 | Dependencies | None | |
 | Distribution | Loaded unpacked from this folder | Not on the Chrome Web Store. |
@@ -64,10 +69,12 @@ The extension does nothing until you click its icon. Clicking the icon gives it 
             ▲                                             │
             │ result: filled / failed + reason            ▼
             │                              fill.js (+ selectors.js), in the LinkedIn tab
-            │                                1. find the open note box
+            │                                1. note box already open? → go to 4
+            │                                   (switch off → red "open Connect → Add a note first")
             │                                2. read first name + company
-            └────────────────────────────    3. fill the template, report back
-   template + pause setting live in chrome.storage.sync
+            │                                3. V2: click Connect / More → Connect → Add a note
+            └────────────────────────────    4. fill the template, report back
+   template, pause, "Also connect?" live in chrome.storage.sync
 ```
 
 ### Files
@@ -94,6 +101,9 @@ Clicking the icon opens a small panel at the top right, under the icon. It start
 - **Status line**, one short message:
   - 🟢 **Filled:** Jane · Acme
   - 🟢 **Filled:** Jane · Acme (company from headline, please check)
+  - ⏳ **Opening Connect…** (V2, while it clicks through; takes a few seconds)
+  - 🔴 **Not filled:** no Connect option (invite pending, already connected, or Follow-only) (V2)
+  - 🔴 **Not filled:** Add a note didn't appear after Connect (V2; e.g. LinkedIn asked for an email)
   - 🔴 **Not filled:** open Connect → Add a note first
   - 🔴 **Not filled:** couldn't find the name / couldn't find the company
   - 🔴 **Not filled:** add your template in settings first
@@ -105,6 +115,7 @@ Clicking the icon opens a small panel at the top right, under the icon. It start
   - **← Back** button at the top, which returns to the status view.
   - Template text box (saves when you click Save, exactly as typed). Empty on first install, with the hint "Paste your template, using {name} and {company}". The template is stored only in Chrome's settings, never in the project files. Edits not saved with Save are discarded when you go back or the popup closes.
   - Pause switch (saves as soon as you flip it)
+  - **Also connect?** switch, on by default (saves as soon as you flip it). Off = V1 behavior: the extension only fills a note box you opened yourself.
 - Light, minimal look. Small text, nothing large or loud. Chrome's own popup, not see-through.
 
 After a green result, the popup closes itself after about 1.5 seconds, so you can move straight on to the note or the next tab. After a red result it stays open until you click back on the page.
@@ -143,17 +154,38 @@ If the company came from source 2 or 3, still fill, and add "(company from …, 
 
 ## 8. V2: opening the dialog automatically
 
-1. If a visible **Connect** button is there, click it. Otherwise open **More** and click **Connect** in the menu. (The More → Connect case is partly captured: see §13, "More menu" and "Not captured yet".)
-2. In the dialog, click **Add a note**.
-3. Fill the note as in V1.
+Order of steps when you click the icon:
 
-**Human-like pacing:** between each click, wait a random **0.7 to 1.6 seconds** *(proposed)*, roughly how long a person takes to read the next button, move the mouse and click. Each step also waits for the next button or dialog to actually appear first.
+1. **Paused** → "Paused", stop. **No template** → red, stop. (Same as V1.)
+2. **Note box already open** → skip straight to filling (step 6), same as V1, whatever the switch says.
+3. **"Also connect?" is off** → red "open Connect → Add a note first", stop. (Same as V1.)
+4. **Read first name and company first, before any click.** If either can't be found → red, and nothing has been clicked.
+5. **Open the dialog:**
+   - If this person's **Connect** link is in the top card, click it. Otherwise click **More** in the top card, wait for the menu, and click the **Connect** item that appeared in it. (The More → Connect case is partly captured: see §13, "More menu" and "Not captured yet".)
+   - In the dialog that opens, click **Add a note**. If the note box appears straight away instead, skip this click.
+6. **Fill the note** as in V1, then green or red.
+
+While steps 5–6 run, the popup shows "Opening Connect…". If you click away and the popup closes mid-way, the steps still finish in the page; only the status message is lost.
+
+**Human-like pacing:** between each click, wait a random **0.7 to 1.6 seconds**, roughly how long a person takes to read the next button, move the mouse and click. Each step also waits for the next button or dialog to actually appear first.
 
 **Stop and report in red, without clicking anything else, when:**
 - the invite is **pending** (already sent);
 - you're **already connected** (1st-degree);
 - there's **no Connect option** (e.g. Follow-only profiles);
 - LinkedIn asks for the person's **email** before connecting.
+
+**The safety rule behind the stop cases:** V2 only clicks what it positively recognizes, and nothing else:
+- **This person's Connect:** the top-card Connect link, or the Connect item in the More menu that appeared after it clicked More. Never a Connect from "More profiles for you" or anywhere else.
+- **Add a note** in the dialog that opened after that click.
+
+If the next expected thing doesn't appear within a few seconds, it stops, leaves the page as it is, and shows red saying what it was waiting for. No samples were captured for the four cases above (decided 2026-12-05), so they're covered by this rule:
+- Pending, already connected and Follow-only all show up as "no Connect found". The red message can name the likely reasons: *no Connect option (invite pending, already connected, or Follow-only)*.
+- The email dialog shows up as "Add a note didn't appear after Connect".
+
+**If the note box is already open** when you click the icon, it skips straight to filling, the same as V1.
+
+M5 and M6 are built together (decided 2026-12-05).
 
 ## 9. Not getting flagged by LinkedIn
 
@@ -190,14 +222,16 @@ A milestone is a checkpoint: a small piece that works and can be tested on its o
 | M1 | Settings | The settings view: template box, Save, pause switch | The template and pause setting save, and are still there after closing Chrome. | ✅ 2026-12-02 |
 | M2 | Reading the profile | `selectors.js` and the reading half of `fill.js` | Clicking the icon on a profile shows "Jane · Acme" in the popup (no filling yet), correct on ~10 different profiles. | ✅ 2026-12-03 |
 | M3 | Filling | The filling half of `fill.js`, green and red messages | With the note box open, clicking fills it correctly, Send becomes clickable, and each failure shows the right red message. | ✅ 2026-12-03 |
-| M4 | Wrap-up V1 | README setup steps, cleanup | You use it for real for a few days. | Built 2026-12-03; real-use check in progress |
+| M4 | Wrap-up V1 | README setup steps, cleanup | You use it for real for a few days. | ✅ 2026-12-05 |
 
 **V2**
 
 | # | Milestone | Done when |
 |---|---|---|
-| M5 | Opening the dialog | Handles Connect and More → Connect, then Add a note, with human-like pauses. |
-| M6 | Stop cases | Stops with the right red message on pending, connected, email required and no Connect. |
+| M5 | Opening the dialog | Handles Connect and More → Connect, then Add a note, with human-like pauses. The **Also connect?** switch turns it on and off. |
+| M6 | Stop cases | Stops with the right red message, and no further clicks, on pending, connected, email required and no Connect. |
+
+M5 and M6 (and the switch) are built and tested together.
 
 **Later:** several templates with a default.
 
