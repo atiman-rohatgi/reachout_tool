@@ -230,3 +230,6 @@ Decided while building, to keep to the "only click what's clearly recognized" ru
 ### V2 tested
 **Status:** Tested on real profiles: the "Also connect?" switch, Connect visible, Connect under More (two profiles), no Connect (an existing connection), a pending invite, closing the popup mid-way, and a second click while running. All worked. The pacing feels slower than clicking by hand, which is fine. README updated for V2 (Use it, Settings, Red messages).
 **Noted for later:** On a pending invite it stops correctly, but the red message can't say which case it is ("invite pending, already connected, or Follow-only"), and it takes about 5 seconds because it opens More and waits for a Connect item that never comes. Recognizing the "Pending" button could give a clearer message. Not decided; no change for now.
+
+### V2 done
+**Status:** V2 (M5, M6 and the "Also connect?" switch) is built, tested and in use. PROJECT_SPEC.md now marks it done and includes the build chat's extra stop messages, the 300-character check before any click, and the 5-second wait. The leftover page captures in spec §13 are now optional.

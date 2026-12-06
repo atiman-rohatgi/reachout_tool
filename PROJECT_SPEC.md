@@ -1,6 +1,6 @@
 # Project Spec: Reachout Tool
 
-Status: **V1 done** (M0–M4; real-use check passed 2026-12-05). **V2 being built** (M5 + M6 + the "Also connect?" switch, together). Decisions and the reasons behind them are logged in [JOURNAL.md](JOURNAL.md). Items still marked *(proposed)* are my recommendation, waiting for your yes.
+Status: **V1 and V2 done** (V1: M0–M4, real-use check passed 2026-12-05. V2: M5 + M6 + the "Also connect?" switch, built and tested 2026-12-05). Next: the "Later" items in §12. Decisions and the reasons behind them are logged in [JOURNAL.md](JOURNAL.md). Items still marked *(proposed)* are my recommendation, waiting for your yes.
 
 ---
 
@@ -21,7 +21,7 @@ Every profile is read on its own. There's no batching by company: name and compa
 | Version | What it does |
 |---|---|
 | **V1** (done) | You click Connect → Add a note yourself. Clicking the extension icon reads the first name and company and fills the template into the note box. |
-| **V2** (building now) | The extension also clicks Connect (or More → Connect) and Add a note, with human-like pauses between clicks, then fills the note. It stops on pending, already connected, email required, or no Connect option. Can be turned off with the **Also connect?** switch. |
+| **V2** (done) | The extension also clicks Connect (or More → Connect) and Add a note, with human-like pauses between clicks, then fills the note. It stops on pending, already connected, email required, or no Connect option. Can be turned off with the **Also connect?** switch. |
 | **Later** | Several templates, with one chosen as the default (whichever you picked last stays the default). |
 
 ## 3. Scope
@@ -104,6 +104,8 @@ Clicking the icon opens a small panel at the top right, under the icon. It start
   - ⏳ **Opening Connect…** (V2, while it clicks through; takes a few seconds)
   - 🔴 **Not filled:** no Connect option (invite pending, already connected, or Follow-only) (V2)
   - 🔴 **Not filled:** Add a note didn't appear after Connect (V2; e.g. LinkedIn asked for an email)
+  - 🔴 **Not filled:** the note box didn't appear after Add a note (V2)
+  - 🔴 **Not filled:** still working on the last click (V2; a second click while the first is still clicking through)
   - 🔴 **Not filled:** open Connect → Add a note first
   - 🔴 **Not filled:** couldn't find the name / couldn't find the company
   - 🔴 **Not filled:** add your template in settings first
@@ -159,7 +161,7 @@ Order of steps when you click the icon:
 1. **Paused** → "Paused", stop. **No template** → red, stop. (Same as V1.)
 2. **Note box already open** → skip straight to filling (step 6), same as V1, whatever the switch says.
 3. **"Also connect?" is off** → red "open Connect → Add a note first", stop. (Same as V1.)
-4. **Read first name and company first, before any click.** If either can't be found → red, and nothing has been clicked.
+4. **Read first name and company first, before any click.** If either can't be found, or the filled note would be over 300 characters → red, and nothing has been clicked.
 5. **Open the dialog:**
    - If this person's **Connect** link is in the top card, click it. Otherwise click **More** in the top card, wait for the menu, and click the **Connect** item that appeared in it. (The More → Connect case is partly captured: see §13, "More menu" and "Not captured yet".)
    - In the dialog that opens, click **Add a note**. If the note box appears straight away instead, skip this click.
@@ -179,7 +181,7 @@ While steps 5–6 run, the popup shows "Opening Connect…". If you click away a
 - **This person's Connect:** the top-card Connect link, or the Connect item in the More menu that appeared after it clicked More. Never a Connect from "More profiles for you" or anywhere else.
 - **Add a note** in the dialog that opened after that click.
 
-If the next expected thing doesn't appear within a few seconds, it stops, leaves the page as it is, and shows red saying what it was waiting for. No samples were captured for the four cases above (decided 2026-12-05), so they're covered by this rule:
+If the next expected thing doesn't appear within 5 seconds, it stops, leaves the page as it is, and shows red saying what it was waiting for. No samples were captured for the four cases above (decided 2026-12-05), so they're covered by this rule:
 - Pending, already connected and Follow-only all show up as "no Connect found". The red message can name the likely reasons: *no Connect option (invite pending, already connected, or Follow-only)*.
 - The email dialog shows up as "Add a note didn't appear after Connect".
 
@@ -226,10 +228,10 @@ A milestone is a checkpoint: a small piece that works and can be tested on its o
 
 **V2**
 
-| # | Milestone | Done when |
-|---|---|---|
-| M5 | Opening the dialog | Handles Connect and More → Connect, then Add a note, with human-like pauses. The **Also connect?** switch turns it on and off. |
-| M6 | Stop cases | Stops with the right red message, and no further clicks, on pending, connected, email required and no Connect. |
+| # | Milestone | Done when | Status |
+|---|---|---|---|
+| M5 | Opening the dialog | Handles Connect and More → Connect, then Add a note, with human-like pauses. The **Also connect?** switch turns it on and off. | ✅ 2026-12-05 |
+| M6 | Stop cases | Stops with the right red message, and no further clicks, on pending, connected, email required and no Connect. | ✅ 2026-12-05 (email-required not seen live yet) |
 
 M5 and M6 (and the switch) are built and tested together.
 
@@ -272,8 +274,8 @@ What real profile pages showed. Profile 1: Connect visible, captured 2026-12-02.
 - Step 2 dialog: "Add a note to your invitation" with the note box (placeholder "Ex: We know each other from…"), a `0/300` counter, and **Cancel** / **Send**. Send stays disabled until there's text.
 - **The dialog lives inside a shadow root.** The page has `<div id="interop-outlet">`, and the dialog is inside its `shadowRoot`. The note box is the `<textarea id="custom-message">` in there. A normal `document.querySelector('#custom-message')` won't find it; the lookup must go through `#interop-outlet`'s `shadowRoot`. This is also why the saved HTML doesn't contain the dialog.
 
-**Not captured yet**
-- For V2, from a Connect-under-More profile:
+**Not captured yet** (none of this blocks anything now: V2 works without it. Only worth doing if something breaks or a red message needs to be clearer.)
+- From a Connect-under-More profile:
   - the open **More menu's HTML**, to see its container and the Connect item's attributes (`href`, `aria-label`, `role`);
   - the **Add a note** button in the first dialog (JS path and outerHTML), not captured on either profile;
   - the **note box** after More → Connect, to confirm it's the same `#interop-outlet` shadow root as on profile 1.
