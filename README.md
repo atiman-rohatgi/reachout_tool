@@ -56,7 +56,7 @@ Click the icon, then the gear. **← Back** returns to the status view.
 | Message | What to do |
 |---|---|
 | no Connect option (invite pending, already connected, or Follow-only) | No Connect was found in the top card or the More menu. Check the profile: you may have already invited or connected with them. If the More menu is left open, close it. |
-| Add a note didn't appear after Connect | LinkedIn showed something else after Connect (for example, it asked for the person's email). Finish or close the dialog by hand. |
+| Add a note didn't appear after Connect | LinkedIn showed something else after Connect. Finish or close the dialog by hand. |
 | the note box didn't appear after Add a note | Close the dialog and try again, or open Add a note yourself and click the icon. |
 | still working on the last click | It's still clicking through from your previous click. Wait a few seconds. |
 | open Connect → Add a note first | **Also connect?** is off: open the note box yourself, then click the icon again. |
@@ -64,6 +64,8 @@ Click the icon, then the gear. **← Back** returns to the status view.
 | couldn't find the name / company | The profile is unusual, or LinkedIn changed its page. See "When something breaks". |
 | the note would be N characters (limit 300) | The name or company is very long. Fill the note by hand this time. |
 | the note box didn't take the text | LinkedIn may have changed the note box. See "When something breaks". |
+
+If LinkedIn asks for the person's email before connecting, the note is still filled, but LinkedIn won't send the invite until you enter the email.
 | Can't run on this page | Chrome doesn't let extensions run on `chrome://` pages and the Web Store. |
 
 ### After changing the code

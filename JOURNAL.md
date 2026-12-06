@@ -61,7 +61,7 @@ A log of decisions for this project: what was decided, why, and what else was co
 **Considered:** TypeScript. Not worth the compile step for a project this size.
 
 ### Started from the toolbar icon only
-**Decision:** Clicking the toolbar icon starts it. No keyboard shortcut.
+**Decision:** Clicking the toolbar icon starts it.
 
 ### Runs only on the tab it was clicked on
 **Decision:** The script runs in the current tab only, only when I click the icon. Uses Chrome's `activeTab` permission, so the extension has no standing access to LinkedIn or any other site.
@@ -120,10 +120,6 @@ A log of decisions for this project: what was decided, why, and what else was co
 ### Popup closes itself after a green "Filled" (Q-B)
 **Decision:** After a green result, the popup closes on its own after about 1.5 seconds. On red it stays open until clicked away.
 **Why:** I move through tabs quickly; I shouldn't have to dismiss it each time.
-
-### No daily counter (Q-C)
-**Decision:** No count of fills per day.
-**Why:** Not needed; I keep track of volume myself.
 
 ### Template is pasted into settings, not built in (Q-D)
 **Decision:** On first install the template box is empty, with a hint ("Paste your template, using {name} and {company}"). I paste my message in once; it's stored only in Chrome's settings.
@@ -233,3 +229,20 @@ Decided while building, to keep to the "only click what's clearly recognized" ru
 
 ### V2 done
 **Status:** V2 (M5, M6 and the "Also connect?" switch) is built, tested and in use. PROJECT_SPEC.md now marks it done and includes the build chat's extra stop messages, the 300-character check before any click, and the 5-second wait. The leftover page captures in spec §13 are now optional.
+
+### Several templates: undecided, for later review
+**Decision:** Not building several templates for now. It stays in the spec under "Later", marked as not decided.
+
+### M7: recognize the Pending button
+**Decision:** Fix the slow, vague stop on pending invites. If the top card shows a visible Pending button, stop at once with red "invite already pending", without opening More or clicking anything. The Pending button itself is never clicked: on LinkedIn, clicking it offers to withdraw the invite.
+**Why:** Today it takes about 5 seconds (it opens More and waits for a Connect that never comes), and the message can't say which case it is.
+
+### Email asked: left as it is
+**Decision:** No special handling when LinkedIn asks for the person's email. Seen live: the email dialog still offers Add a note, so the note gets filled, but LinkedIn won't send until the email is entered. It fails safely. Removed from the spec's stop cases.
+**Why:** Extra handling would add rules and code for no real benefit.
+
+### When LinkedIn changes its page
+**Decision:** No advance work. When something starts failing, I capture the page the usual way and we fix `selectors.js` then.
+
+### Docs cleanup
+**Decision:** Removed the keyboard shortcut and daily counter from all docs. Neither is planned.

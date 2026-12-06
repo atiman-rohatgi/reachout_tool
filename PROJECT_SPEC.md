@@ -1,6 +1,6 @@
 # Project Spec: Reachout Tool
 
-Status: **V1 and V2 done** (V1: M0–M4, real-use check passed 2026-12-05. V2: M5 + M6 + the "Also connect?" switch, built and tested 2026-12-05). Next: the "Later" items in §12. Decisions and the reasons behind them are logged in [JOURNAL.md](JOURNAL.md). Items still marked *(proposed)* are my recommendation, waiting for your yes.
+Status: **V1 and V2 done** (V1: M0–M4, real-use check passed 2026-12-05. V2: M5 + M6 + the "Also connect?" switch, built and tested 2026-12-05). Next: M7, a faster and clearer stop on pending invites (§8). Decisions and the reasons behind them are logged in [JOURNAL.md](JOURNAL.md). Items still marked *(proposed)* are my recommendation, waiting for your yes.
 
 ---
 
@@ -22,7 +22,7 @@ Every profile is read on its own. There's no batching by company: name and compa
 |---|---|
 | **V1** (done) | You click Connect → Add a note yourself. Clicking the extension icon reads the first name and company and fills the template into the note box. |
 | **V2** (done) | The extension also clicks Connect (or More → Connect) and Add a note, with human-like pauses between clicks, then fills the note. It stops on pending, already connected, email required, or no Connect option. Can be turned off with the **Also connect?** switch. |
-| **Later** | Several templates, with one chosen as the default (whichever you picked last stays the default). |
+| **Later** | Several templates, with one chosen as the default (whichever you picked last stays the default). Not decided yet; kept for later review. |
 
 ## 3. Scope
 
@@ -103,7 +103,8 @@ Clicking the icon opens a small panel at the top right, under the icon. It start
   - 🟢 **Filled:** Jane · Acme (company from headline, please check)
   - ⏳ **Opening Connect…** (V2, while it clicks through; takes a few seconds)
   - 🔴 **Not filled:** no Connect option (invite pending, already connected, or Follow-only) (V2)
-  - 🔴 **Not filled:** Add a note didn't appear after Connect (V2; e.g. LinkedIn asked for an email)
+  - 🔴 **Not filled:** Add a note didn't appear after Connect (V2)
+  - 🔴 **Not filled:** invite already pending (M7, planned)
   - 🔴 **Not filled:** the note box didn't appear after Add a note (V2)
   - 🔴 **Not filled:** still working on the last click (V2; a second click while the first is still clicking through)
   - 🔴 **Not filled:** open Connect → Add a note first
@@ -163,6 +164,7 @@ Order of steps when you click the icon:
 3. **"Also connect?" is off** → red "open Connect → Add a note first", stop. (Same as V1.)
 4. **Read first name and company first, before any click.** If either can't be found, or the filled note would be over 300 characters → red, and nothing has been clicked.
 5. **Open the dialog:**
+   - **(M7, planned)** If the top card shows a visible **Pending** button, stop right away with red "invite already pending". Nothing is clicked, and the Pending button itself is **never** clicked: on LinkedIn, clicking it offers to withdraw the invite.
    - If this person's **Connect** link is in the top card, click it. Otherwise click **More** in the top card, wait for the menu, and click the **Connect** item that appeared in it. (The More → Connect case is partly captured: see §13, "More menu" and "Not captured yet".)
    - In the dialog that opens, click **Add a note**. If the note box appears straight away instead, skip this click.
 6. **Fill the note** as in V1, then green or red.
@@ -174,16 +176,17 @@ While steps 5–6 run, the popup shows "Opening Connect…". If you click away a
 **Stop and report in red, without clicking anything else, when:**
 - the invite is **pending** (already sent);
 - you're **already connected** (1st-degree);
-- there's **no Connect option** (e.g. Follow-only profiles);
-- LinkedIn asks for the person's **email** before connecting.
+- there's **no Connect option** (e.g. Follow-only profiles).
+
+**Email asked: not a stop case** (decided 2026-12-05, after seeing it live). When LinkedIn asks for the person's email, its dialog still offers Add a note, so the extension fills the note as usual. LinkedIn won't let the invite be sent until the email is entered, so nothing goes out by mistake. It fails safely, so no special handling is needed.
 
 **The safety rule behind the stop cases:** V2 only clicks what it positively recognizes, and nothing else:
 - **This person's Connect:** the top-card Connect link, or the Connect item in the More menu that appeared after it clicked More. Never a Connect from "More profiles for you" or anywhere else.
 - **Add a note** in the dialog that opened after that click.
 
-If the next expected thing doesn't appear within 5 seconds, it stops, leaves the page as it is, and shows red saying what it was waiting for. No samples were captured for the four cases above (decided 2026-12-05), so they're covered by this rule:
-- Pending, already connected and Follow-only all show up as "no Connect found". The red message can name the likely reasons: *no Connect option (invite pending, already connected, or Follow-only)*.
-- The email dialog shows up as "Add a note didn't appear after Connect".
+If the next expected thing doesn't appear within 5 seconds, it stops, leaves the page as it is, and shows red saying what it was waiting for. No samples were captured for the three cases above (decided 2026-12-05), so they're covered by this rule: pending, already connected and Follow-only all show up as "no Connect found", with the red message *no Connect option (invite pending, already connected, or Follow-only)*.
+
+**Pending today vs M7:** on a pending invite this works but is slow (about 5 seconds: it opens More and waits for a Connect that never appears) and the message can't say which case it is. M7 recognizes the Pending button first, so it stops at once, says "invite already pending", and doesn't open More at all.
 
 **If the note box is already open** when you click the icon, it skips straight to filling, the same as V1.
 
@@ -231,11 +234,15 @@ A milestone is a checkpoint: a small piece that works and can be tested on its o
 | # | Milestone | Done when | Status |
 |---|---|---|---|
 | M5 | Opening the dialog | Handles Connect and More → Connect, then Add a note, with human-like pauses. The **Also connect?** switch turns it on and off. | ✅ 2026-12-05 |
-| M6 | Stop cases | Stops with the right red message, and no further clicks, on pending, connected, email required and no Connect. | ✅ 2026-12-05 (email-required not seen live yet) |
+| M6 | Stop cases | Stops with the right red message, and no further clicks, on pending, connected, email required and no Connect. | ✅ 2026-12-05 |
 
 M5 and M6 (and the switch) are built and tested together.
 
-**Later:** several templates with a default.
+| # | Milestone | Done when | Status |
+|---|---|---|---|
+| M7 | Faster pending stop | On a pending invite: red "invite already pending" at once, More not opened, nothing clicked (Pending never clicked). Other profiles behave exactly as before. | Planned |
+
+**Later:** several templates with a default. Not decided yet; kept for later review.
 
 ## 13. LinkedIn page notes
 
@@ -279,7 +286,7 @@ What real profile pages showed. Profile 1: Connect visible, captured 2026-12-02.
   - the open **More menu's HTML**, to see its container and the Connect item's attributes (`href`, `aria-label`, `role`);
   - the **Add a note** button in the first dialog (JS path and outerHTML), not captured on either profile;
   - the **note box** after More → Connect, to confirm it's the same `#interop-outlet` shadow root as on profile 1.
-- V2 stop cases: a pending invite, a 1st-degree connection, a Follow-only profile (no Connect even under More), the email-required dialog.
+- V2 stop cases: a pending invite (its **Pending** button, for M7: the build chat logs it, or capture its outerHTML the usual way), a 1st-degree connection, a Follow-only profile (no Connect even under More).
 - A profile with several roles at the same company, or with the top-card company hidden (only matters for backup company sources 2 and 3).
 
 ---
