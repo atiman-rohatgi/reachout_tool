@@ -1,10 +1,10 @@
 # Reachout Tool
 
-A personal Chrome extension for LinkedIn outreach. On a person's profile, click the extension icon: it opens Connect → Add a note for you and fills your saved note template with their first name and current company. You review the note and click **Send** yourself.
+A personal Chrome extension for LinkedIn outreach. On a person's profile, click the extension icon: it opens Connect → Add a note for you and fills your saved note template. You review the note and click **Send** yourself.
 
-- You still choose who to contact.
+- You choose who to contact.
 - It never sends anything on its own, and never clicks Send.
-- No AI writing: only the `{name}` and `{company}` blanks in your template change.
+- No AI writing.
 - It runs only on the tab you click it on, only when you click.
 - Prefer to open Connect yourself? Turn off **Also connect?** in settings, and it only fills a note box you've opened.
 
@@ -51,31 +51,11 @@ Click the icon, then the gear. **← Back** returns to the status view.
 - **Pause the extension**: on = clicking the icon only shows ⏸ Paused. Saves as soon as you flip it.
 - **Also connect?** (on by default): on = it opens Connect → Add a note for you. Off = it only fills a note box you opened yourself (the V1 behavior). Saves as soon as you flip it.
 
-### Red messages
-
-| Message | What to do |
-|---|---|
-| invite already pending | You've already sent this person an invite. Nothing was clicked. (The Pending button is never clicked: on LinkedIn that offers to withdraw the invite.) |
-| no Connect option (invite pending, already connected, or Follow-only) | No Connect was found in the top card or the More menu. Check the profile: you may have already invited or connected with them. If the More menu is left open, close it. |
-| Add a note didn't appear after Connect | LinkedIn showed something else after Connect. Finish or close the dialog by hand. |
-| the note box didn't appear after Add a note | Close the dialog and try again, or open Add a note yourself and click the icon. |
-| still working on the last click | It's still clicking through from your previous click. Wait a few seconds. |
-| open Connect → Add a note first | **Also connect?** is off: open the note box yourself, then click the icon again. |
-| add your template in settings first | Paste and save a template (step 2). |
-| couldn't find the name / company | The profile is unusual, or LinkedIn changed its page. See "When something breaks". |
-| the note would be N characters (limit 300) | The name or company is very long. Fill the note by hand this time. |
-| the note box didn't take the text | LinkedIn may have changed the note box. See "When something breaks". |
-| Can't run on this page | Chrome doesn't let extensions run on `chrome://` pages and the Web Store. |
-
-If LinkedIn asks for the person's email before connecting, the note is still filled, but LinkedIn won't send the invite until you enter the email.
 
 ### After changing the code
 
 Chrome doesn't pick up file changes by itself. Go to `chrome://extensions` and click the reload button (circular arrow) on the Reachout Tool card.
 
-### When something breaks
-
-LinkedIn changes its page from time to time, and finding things on the page is what breaks. Open the LinkedIn tab's console (**Cmd+Option+J** on Mac), type `Reachout` in the Filter box and click the icon again. Each `[Reachout]` line says what was looked for, what was found, what was clicked and how long each wait took. All the lookups are in `selectors.js`, so that's the file to fix.
 
 ## Docs
 
