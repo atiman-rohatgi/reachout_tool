@@ -1,6 +1,6 @@
 # Project Spec: Reachout Tool
 
-Status: **V1 and V2 done** (V1: M0–M4, real-use check passed 2026-12-05. V2: M5 + M6 + the "Also connect?" switch, built and tested 2026-12-05). Next: M7, a faster and clearer stop on pending invites (§8). Decisions and the reasons behind them are logged in [JOURNAL.md](JOURNAL.md). Items still marked *(proposed)* are my recommendation, waiting for your yes.
+Status: **V1 and V2 done** (V1: M0–M4, real-use check passed 2026-12-05. V2: M5 + M6 + the "Also connect?" switch, then M7, all built and tested 2026-12-05). Nothing planned next; several templates is kept for later review. Decisions and the reasons behind them are logged in [JOURNAL.md](JOURNAL.md). Items still marked *(proposed)* are my recommendation, waiting for your yes.
 
 ---
 
@@ -104,7 +104,7 @@ Clicking the icon opens a small panel at the top right, under the icon. It start
   - ⏳ **Opening Connect…** (V2, while it clicks through; takes a few seconds)
   - 🔴 **Not filled:** no Connect option (invite pending, already connected, or Follow-only) (V2)
   - 🔴 **Not filled:** Add a note didn't appear after Connect (V2)
-  - 🔴 **Not filled:** invite already pending (M7, planned)
+  - 🔴 **Not filled:** invite already pending (M7)
   - 🔴 **Not filled:** the note box didn't appear after Add a note (V2)
   - 🔴 **Not filled:** still working on the last click (V2; a second click while the first is still clicking through)
   - 🔴 **Not filled:** open Connect → Add a note first
@@ -164,7 +164,7 @@ Order of steps when you click the icon:
 3. **"Also connect?" is off** → red "open Connect → Add a note first", stop. (Same as V1.)
 4. **Read first name and company first, before any click.** If either can't be found, or the filled note would be over 300 characters → red, and nothing has been clicked.
 5. **Open the dialog:**
-   - **(M7, planned)** If the top card shows a visible **Pending** button, stop right away with red "invite already pending". Nothing is clicked, and the Pending button itself is **never** clicked: on LinkedIn, clicking it offers to withdraw the invite.
+   - **(M7)** If the top card shows a visible **Pending** button, stop right away with red "invite already pending". Nothing is clicked, and the Pending button itself is **never** clicked: on LinkedIn, clicking it offers to withdraw the invite.
    - If this person's **Connect** link is in the top card, click it. Otherwise click **More** in the top card, wait for the menu, and click the **Connect** item that appeared in it. (The More → Connect case is partly captured: see §13, "More menu" and "Not captured yet".)
    - In the dialog that opens, click **Add a note**. If the note box appears straight away instead, skip this click.
 6. **Fill the note** as in V1, then green or red.
@@ -186,7 +186,7 @@ While steps 5–6 run, the popup shows "Opening Connect…". If you click away a
 
 If the next expected thing doesn't appear within 5 seconds, it stops, leaves the page as it is, and shows red saying what it was waiting for. No samples were captured for the three cases above (decided 2026-12-05), so they're covered by this rule: pending, already connected and Follow-only all show up as "no Connect found", with the red message *no Connect option (invite pending, already connected, or Follow-only)*.
 
-**Pending today vs M7:** on a pending invite this works but is slow (about 5 seconds: it opens More and waits for a Connect that never appears) and the message can't say which case it is. M7 recognizes the Pending button first, so it stops at once, says "invite already pending", and doesn't open More at all.
+**Pending (M7):** before M7, a pending invite was caught by this rule but slowly (about 5 seconds, opening More and waiting for a Connect that never appears), with the vaguer message. M7 recognizes the Pending button first, so it stops at once with "invite already pending" and doesn't open More. The check runs after the name, company and 300-character checks, so "Opening Connect…" never flashes up. The refuse-to-click rule covers anything labelled Send or Pending.
 
 **If the note box is already open** when you click the icon, it skips straight to filling, the same as V1.
 
@@ -240,7 +240,7 @@ M5 and M6 (and the switch) are built and tested together.
 
 | # | Milestone | Done when | Status |
 |---|---|---|---|
-| M7 | Faster pending stop | On a pending invite: red "invite already pending" at once, More not opened, nothing clicked (Pending never clicked). Other profiles behave exactly as before. | Planned |
+| M7 | Faster pending stop | On a pending invite: red "invite already pending" at once, More not opened, nothing clicked (Pending never clicked). Other profiles behave exactly as before. | ✅ 2026-12-05 |
 
 **Later:** several templates with a default. Not decided yet; kept for later review.
 
@@ -286,7 +286,7 @@ What real profile pages showed. Profile 1: Connect visible, captured 2026-12-02.
   - the open **More menu's HTML**, to see its container and the Connect item's attributes (`href`, `aria-label`, `role`);
   - the **Add a note** button in the first dialog (JS path and outerHTML), not captured on either profile;
   - the **note box** after More → Connect, to confirm it's the same `#interop-outlet` shadow root as on profile 1.
-- V2 stop cases: a pending invite (its **Pending** button, for M7: the build chat logs it, or capture its outerHTML the usual way), a 1st-degree connection, a Follow-only profile (no Connect even under More).
+- V2 stop cases: the exact **Pending** element (M7 finds it by visible text "Pending" or an aria-label starting with "Pending", and logs its tag, text, aria-label and href to the console, but that output isn't recorded here yet), a 1st-degree connection, a Follow-only profile (no Connect even under More).
 - A profile with several roles at the same company, or with the top-card company hidden (only matters for backup company sources 2 and 3).
 
 ---
