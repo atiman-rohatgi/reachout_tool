@@ -1,19 +1,30 @@
-// Runs in the LinkedIn tab when you click the extension icon. popup.js first sets
-// globalThis.ReachoutInput = { template }, then injects selectors.js and this file.
-// The value of the last expression (the object returned below) is what popup.js
-// receives.
+// Runs in the LinkedIn tab when you click the extension icon. popup.js injects
+// selectors.js and this file, then calls globalThis.ReachoutRun({ template, alsoConnect }).
+// The object it resolves to is what popup.js receives.
 //
-// Steps: find the open note box → read first name and company → fill the template
-// into the note box. It never clicks anything. Every step is logged to the tab's
-// console with the prefix [Reachout].
+// Steps (PROJECT_SPEC.md §8):
+//   1. no template → red
+//   2. note box already open → read name + company → fill (V1), whatever the switch says
+//   3. "Also connect?" off → red "open Connect → Add a note first"
+//   4. read name + company BEFORE any click; missing → red, nothing clicked
+//   5. click this person's Connect (top card, or More → Connect), then Add a note
+//   6. fill the note
+// It only clicks what it positively recognizes (Connect, More, the menu's Connect,
+// Add a note), never Send. If the next thing doesn't appear, it stops and leaves the
+// page as it is. Every step is logged to the tab's console with the prefix [Reachout].
 
 (() => {
   const S = globalThis.ReachoutSelectors;
-  const { template } = globalThis.ReachoutInput ?? {};
-  delete globalThis.ReachoutInput; // don't leave the template lying around in the tab
   const NOTE_LIMIT = 300; // LinkedIn Premium's note limit
-  const log = (...args) => console.log('[Reachout]', ...args);
-  const warn = (...args) => console.warn('[Reachout]', ...args);
+  const WAIT_TIMEOUT_MS = 5000; // how long each step waits for the next thing to appear
+  const PAUSE_MIN_MS = 700; // human-like pause before each click: 0.7–1.6 s
+  const PAUSE_MAX_MS = 1600;
+
+  let startedAt = performance.now();
+  const since = () => `+${((performance.now() - startedAt) / 1000).toFixed(2)}s`;
+  const log = (...args) => console.log('[Reachout]', since(), ...args);
+  const warn = (...args) => console.warn('[Reachout]', since(), ...args);
+  const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
   // ---------- name cleanup ----------
 
@@ -144,11 +155,41 @@
     return null;
   }
 
+  // Reads first name and company from the top card. Returns { ok: true, found }
+  // or { ok: false, reason }.
+  function readProfile() {
+    const topCard = S.topCard();
+    log(`Top card: looked for ${S.TOP_CARD} →`, topCard ? 'found' : 'not found');
+    if (!topCard) return { ok: false, reason: 'no-name' };
+
+    const name = readName(topCard);
+    if (!name) {
+      log('Result: no name found.');
+      return { ok: false, reason: 'no-name' };
+    }
+
+    const company = readCompany(topCard, name.heading);
+    if (!company) {
+      log('Result: no company found.');
+      return { ok: false, reason: 'no-company' };
+    }
+
+    const cleaned = cleanCompany(company.raw);
+    if (cleaned !== company.raw) log(`Company: cleaned up "${company.raw}" → "${cleaned}"`);
+
+    log(`Read: "${name.first}" · "${cleaned}" (company from ${company.source})`);
+    return {
+      ok: true,
+      topCard,
+      found: { firstName: name.first, company: cleaned, companySource: company.source },
+    };
+  }
+
   // ---------- filling ----------
 
   // Only {name} and {company} change; every other character stays as written.
   // (Function replacers, so "$" in a name or company is inserted literally.)
-  function fillTemplate(first, company) {
+  function fillTemplate(template, first, company) {
     return template.replaceAll('{name}', () => first).replaceAll('{company}', () => company);
   }
 
@@ -189,53 +230,215 @@
     return box.value === text;
   }
 
+  function fill(noteBox, note, found) {
+    if (noteBox.value) log('Fill: the note box already had text; replacing it.');
+    const filled = putText(noteBox, note);
+    log('Result:', filled ? 'filled. Review the note and click Send yourself.' : 'the note box did not take the text.');
+    return filled ? { ok: true, ...found } : { ok: false, reason: 'not-accepted', ...found };
+  }
+
+  // ---------- V2: clicking ----------
+
+  // Waits until find() returns something, checking every 100 ms, for up to timeoutMs.
+  async function waitFor(what, find, timeoutMs = WAIT_TIMEOUT_MS) {
+    const start = performance.now();
+    log(`Wait: waiting up to ${timeoutMs / 1000}s for ${what}…`);
+    for (;;) {
+      const result = find();
+      if (result) {
+        log(`Wait: ${what} appeared after ${Math.round(performance.now() - start)} ms`);
+        return result;
+      }
+      if (performance.now() - start >= timeoutMs) {
+        log(`Wait: ${what} did not appear within ${timeoutMs / 1000}s`);
+        return null;
+      }
+      await sleep(100);
+    }
+  }
+
+  // Pauses 0.7–1.6 s like a person would, then clicks with the full sequence of
+  // pointer and mouse events a real click produces. Refuses anything labelled Send.
+  // Returns false (and clicks nothing) if the element is gone or hidden after the pause.
+  async function humanClick(el, what) {
+    const label = `${S.text(el)} ${el.getAttribute('aria-label') ?? ''}`;
+    if (/\bsend\b/i.test(label)) {
+      warn(`Click: refused to click ${what} because its label mentions Send: "${label.trim()}"`);
+      return false;
+    }
+
+    const pause = Math.round(PAUSE_MIN_MS + Math.random() * (PAUSE_MAX_MS - PAUSE_MIN_MS));
+    log(`Pause: ${pause} ms before clicking ${what}`);
+    await sleep(pause);
+
+    if (!el.isConnected || !S.isVisible(el)) {
+      log(`Click: ${what} disappeared during the pause; not clicking.`);
+      return false;
+    }
+
+    const rect = el.getBoundingClientRect();
+    const x = rect.left + rect.width * (0.35 + Math.random() * 0.3);
+    const y = rect.top + rect.height * (0.35 + Math.random() * 0.3);
+    const mouse = { bubbles: true, cancelable: true, composed: true, clientX: x, clientY: y, button: 0 };
+    const pointer = { ...mouse, pointerId: 1, pointerType: 'mouse', isPrimary: true };
+    el.dispatchEvent(new PointerEvent('pointerover', pointer));
+    el.dispatchEvent(new MouseEvent('mouseover', mouse));
+    el.dispatchEvent(new PointerEvent('pointerdown', pointer));
+    el.dispatchEvent(new MouseEvent('mousedown', mouse));
+    el.dispatchEvent(new PointerEvent('pointerup', pointer));
+    el.dispatchEvent(new MouseEvent('mouseup', mouse));
+    el.click();
+    log(`Click: clicked ${what}`);
+    return true;
+  }
+
+  // Describes an element's attributes for the log (helps capture the More menu).
+  function describe(el) {
+    const attrs = ['href', 'aria-label', 'role', 'componentkey']
+      .map((name) => (el.hasAttribute(name) ? `${name}="${el.getAttribute(name)}"` : null))
+      .filter(Boolean);
+    return `<${el.tagName.toLowerCase()}${attrs.length ? ' ' + attrs.join(' ') : ''}>`;
+  }
+
+  // Clicks this person's Connect: the top-card link, or More → the menu's Connect.
+  // Returns true once Connect has been clicked, false if no Connect was found.
+  async function clickConnect(topCard) {
+    const link = S.connectLinkToClick(topCard);
+    log('Connect: looked for a visible Connect link in the top card →', link ? describe(link) : 'not found');
+    if (link) return humanClick(link, 'Connect (top card)');
+
+    const more = S.moreButton(topCard);
+    log('Connect: looked for a visible More button in the top card →', more ? describe(more) : 'not found');
+    if (!more) return false;
+
+    // Record what the page adds after More is clicked: the menu is only created then.
+    const added = [];
+    const observer = new MutationObserver((records) => {
+      for (const r of records) added.push(...r.addedNodes);
+    });
+    observer.observe(document.body, { childList: true, subtree: true });
+    try {
+      if (!(await humanClick(more, 'More (top card)'))) return false;
+      log('More: aria-expanded is now', more.getAttribute('aria-expanded'));
+
+      let items = [];
+      const menuConnect = await waitFor('the Connect item in the More menu', () => {
+        items = S.menuConnectItems(added, topCard);
+        return items.length === 1 ? items[0] : null;
+      });
+      if (!menuConnect) {
+        if (items.length > 1) {
+          log(`Connect: found ${items.length} possible Connect items after More, not sure which is right:`,
+            items.map(describe));
+        } else {
+          log('Connect: no Connect item appeared in the More menu.');
+        }
+        return false;
+      }
+      log('Connect: menu item found →', describe(menuConnect));
+      return humanClick(menuConnect, 'Connect (More menu)');
+    } finally {
+      observer.disconnect();
+    }
+  }
+
+  // Opens Connect → Add a note. Returns { noteBox } or { reason }.
+  async function openNoteBox(topCard) {
+    // If the first dialog ("Add a note to your invitation?") is already open, Connect
+    // was clicked already: go straight to Add a note.
+    let addNote = S.addNoteButton();
+    if (addNote) {
+      log('Dialog: the "Add a note?" dialog is already open; not clicking Connect again.');
+    } else {
+      if (!(await clickConnect(topCard))) return { reason: 'no-connect' };
+
+      const next = await waitFor('"Add a note" or the note box', () => S.noteBox() || S.addNoteButton());
+      if (!next) return { reason: 'no-add-note' };
+      if (next.tagName === 'TEXTAREA') {
+        log('Dialog: the note box appeared straight away; skipping Add a note.');
+        return { noteBox: next };
+      }
+      addNote = next;
+    }
+
+    log('Dialog: found Add a note →', describe(addNote));
+    if (!(await humanClick(addNote, 'Add a note'))) return { reason: 'no-add-note' };
+
+    const noteBox = await waitFor('the note box', () => S.noteBox());
+    return noteBox ? { noteBox } : { reason: 'no-note-box-after-add' };
+  }
+
+  // Tells the popup (if still open) that clicking has started. Not a network request:
+  // a message inside the extension.
+  function tellPopup(status) {
+    try {
+      chrome.runtime.sendMessage({ reachoutStatus: status }).catch(() => {});
+    } catch {
+      // popup closed: only the status message is lost
+    }
+  }
+
   // ---------- run ----------
 
-  log('---- Reachout Tool: filling the note ----');
+  async function run({ template, alsoConnect }) {
+    startedAt = performance.now();
+    log('---- Reachout Tool ----', `"Also connect?" is ${alsoConnect ? 'on' : 'off'}`);
 
-  if (!template || !template.trim()) {
-    log('Template: none saved.');
-    return { ok: false, reason: 'no-template' };
+    // 1. Template
+    if (!template || !template.trim()) {
+      log('Template: none saved.');
+      return { ok: false, reason: 'no-template' };
+    }
+
+    // 2. Note box already open → fill, whatever the switch says
+    const openBox = S.noteBox();
+    log('Note box: looked for textarea#custom-message inside #interop-outlet\'s shadow root →',
+      openBox ? 'found' : 'not found');
+
+    // 3. Switch off and no note box → V1's red
+    if (!openBox && !alsoConnect) return { ok: false, reason: 'no-note-box' };
+
+    // 4. Read name and company before any click
+    const profile = readProfile();
+    if (!profile.ok) return profile;
+    const { found, topCard } = profile;
+
+    const note = fillTemplate(template, found.firstName, found.company);
+    log(`Fill: filled note is ${note.length} characters (limit ${NOTE_LIMIT})`);
+    if (note.length > NOTE_LIMIT) {
+      log('Result: too long, not filled.');
+      return { ok: false, reason: 'too-long', length: note.length, ...found };
+    }
+
+    if (openBox) return fill(openBox, note, found);
+
+    // 5. Open Connect → Add a note
+    tellPopup('opening');
+    const opened = await openNoteBox(topCard);
+    if (!opened.noteBox) {
+      log(`Stopped (${opened.reason}). Nothing else was clicked; the page is left as it is.`);
+      return { ok: false, reason: opened.reason, ...found };
+    }
+
+    // 6. Fill
+    return fill(opened.noteBox, note, found);
   }
 
-  const noteBox = S.noteBox();
-  log('Note box: looked for textarea#custom-message inside #interop-outlet\'s shadow root →',
-    noteBox ? 'found' : 'not found');
-  if (!noteBox) return { ok: false, reason: 'no-note-box' };
-
-  const topCard = S.topCard();
-  log(`Top card: looked for ${S.TOP_CARD} →`, topCard ? 'found' : 'not found');
-  if (!topCard) return { ok: false, reason: 'no-name' };
-
-  const name = readName(topCard);
-  if (!name) {
-    log('Result: no name found.');
-    return { ok: false, reason: 'no-name' };
-  }
-
-  const company = readCompany(topCard, name.heading);
-  if (!company) {
-    log('Result: no company found.');
-    return { ok: false, reason: 'no-company' };
-  }
-
-  const cleaned = cleanCompany(company.raw);
-  if (cleaned !== company.raw) log(`Company: cleaned up "${company.raw}" → "${cleaned}"`);
-
-  log(`Read: "${name.first}" · "${cleaned}" (company from ${company.source})`);
-  const found = { firstName: name.first, company: cleaned, companySource: company.source };
-
-  const note = fillTemplate(name.first, cleaned);
-  log(`Fill: filled note is ${note.length} characters (limit ${NOTE_LIMIT})`);
-  if (note.length > NOTE_LIMIT) {
-    log('Result: too long, not filled.');
-    return { ok: false, reason: 'too-long', length: note.length, ...found };
-  }
-
-  if (noteBox.value) log('Fill: the note box already had text; replacing it.');
-  const filled = putText(noteBox, note);
-  log('Result:', filled ? 'filled. Review the note and click Send yourself.' : 'the note box did not take the text.');
-  if (!filled) return { ok: false, reason: 'not-accepted', ...found };
-
-  return { ok: true, ...found };
+  // One run at a time: a second click while the first is still clicking through
+  // is refused, so nothing gets clicked twice.
+  globalThis.ReachoutRun = async (input) => {
+    if (globalThis.ReachoutBusy) {
+      console.log('[Reachout] Still working on the previous click; ignoring this one.');
+      return { ok: false, reason: 'busy' };
+    }
+    globalThis.ReachoutBusy = true;
+    try {
+      return await run(input);
+    } catch (err) {
+      console.error('[Reachout] Unexpected error:', err);
+      return { ok: false, reason: 'error' };
+    } finally {
+      globalThis.ReachoutBusy = false;
+    }
+  };
 })();

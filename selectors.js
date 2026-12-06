@@ -107,12 +107,82 @@ globalThis.ReachoutSelectors = {
     return [...entry.querySelectorAll('p')].map((p) => this.text(p)).filter(Boolean);
   },
 
+  // Only visible elements: V2 never clicks a hidden copy.
+  visibleOnly(elements) {
+    return elements.filter((el) => this.isVisible(el));
+  },
+
+  // ---- V2: what gets clicked (only these, nothing else) ----
+
+  // This person's Connect link in the top card, visible copies only.
+  // Absent on profiles where Connect is under More.
+  connectLinkToClick(topCard) {
+    return this.visibleOnly([...topCard.querySelectorAll(this.CONNECT_LINK)])[0] ?? null;
+  },
+
+  // More in the top card: a button labelled "More" (aria-label or its visible text).
+  // The same label is used elsewhere (top navigation), so only the top card is searched.
+  moreButton(topCard) {
+    const buttons = [...topCard.querySelectorAll('button')].filter(
+      (b) => b.getAttribute('aria-label') === 'More' || this.text(b) === 'More',
+    );
+    return this.visibleOnly(buttons)[0] ?? null;
+  },
+
+  // The More menu isn't in the page until More is clicked; it's then added outside
+  // the top card under a generated id, so it can't be found by id or position.
+  // Recognized instead as: among the elements added to the page after More was
+  // clicked, a visible link/button/menu item whose text is exactly "Connect",
+  // outside the top card and outside the "More profiles for you" sidebar.
+  // Returns every match; the caller only clicks when there is exactly one.
+  menuConnectItems(addedNodes, topCard) {
+    const ITEM = 'a, button, [role="menuitem"]';
+    const found = new Set();
+    for (const root of addedNodes) {
+      if (root.nodeType !== Node.ELEMENT_NODE || !root.isConnected) continue;
+      const items = root.matches(ITEM) ? [root, ...root.querySelectorAll(ITEM)] : [...root.querySelectorAll(ITEM)];
+      for (const item of items) {
+        if (
+          this.text(item) === 'Connect'
+          && !topCard.contains(item)
+          && !item.closest('[componentkey^="profileAside"]')
+          && this.isVisible(item)
+        ) {
+          found.add(item);
+        }
+      }
+    }
+    return [...found];
+  },
+
   // ---- Connect dialog ----
+
+  // The dialog's shadow root: #interop-outlet's shadowRoot.
+  interopRoot() {
+    return document.getElementById('interop-outlet')?.shadowRoot ?? null;
+  },
 
   // The note box lives inside the shadow root of #interop-outlet, so a plain
   // document.querySelector('#custom-message') can't see it.
   noteBox() {
-    const outlet = document.getElementById('interop-outlet');
-    return outlet?.shadowRoot?.querySelector('textarea#custom-message') ?? null;
+    return this.interopRoot()?.querySelector('textarea#custom-message') ?? null;
+  },
+
+  // "Add a note" in the first Connect dialog: a visible button whose text or
+  // aria-label is exactly "Add a note". Searched in #interop-outlet's shadow root
+  // and, in case the dialog is drawn in the page instead, inside page dialogs.
+  addNoteButton() {
+    const roots = [
+      this.interopRoot(),
+      ...document.querySelectorAll('[role="dialog"], [role="alertdialog"], dialog'),
+    ].filter(Boolean);
+    for (const root of roots) {
+      const match = [...root.querySelectorAll('button, [role="button"]')].find(
+        (b) => (this.text(b) === 'Add a note' || b.getAttribute('aria-label') === 'Add a note')
+          && this.isVisible(b),
+      );
+      if (match) return match;
+    }
+    return null;
   },
 };

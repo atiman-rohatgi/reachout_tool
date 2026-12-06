@@ -121,6 +121,12 @@ textarea:focus {
   cursor: pointer;
 }
 
+.switch-row + .switch-row {
+  margin-top: 6px;
+  padding-top: 0;
+  border-top: none;
+}
+
 /* Checkbox drawn as a small on/off switch */
 .switch {
   appearance: none;

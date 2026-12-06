@@ -1,13 +1,16 @@
 // Popup: opens when you click the toolbar icon.
 // - Status view: runs fill.js (with selectors.js) in the current tab right away and
 //   shows one line: Filled (green), Not filled + reason (red) or Paused.
-// - Settings view: template box and pause switch.
+// - Settings view: template box, pause switch and "Also connect?" switch.
 //
 // Settings live in chrome.storage.sync:
-//   template (string)  - saved exactly as typed, only when Save is clicked
-//   paused   (boolean) - saved as soon as the switch is flipped
+//   template    (string)  - saved exactly as typed, only when Save is clicked
+//   paused      (boolean) - saved as soon as the switch is flipped
+//   alsoConnect (boolean) - on by default; saved as soon as the switch is flipped.
+//                           On: open Connect → Add a note before filling (V2).
+//                           Off: only fill a note box you opened yourself (V1).
 
-const DEFAULTS = { template: '', paused: false };
+const DEFAULTS = { template: '', paused: false, alsoConnect: true };
 const CLOSE_AFTER_GREEN_MS = 1500;
 
 const el = {
@@ -20,6 +23,7 @@ const el = {
   save: document.getElementById('save'),
   saveNote: document.getElementById('save-note'),
   paused: document.getElementById('paused'),
+  alsoConnect: document.getElementById('also-connect'),
 };
 
 let saveNoteTimer = null;
@@ -42,13 +46,17 @@ function redReason(result) {
     case 'no-company': return 'couldn’t find the company';
     case 'too-long': return `the note would be ${result.length} characters (limit 300)`;
     case 'not-accepted': return 'the note box didn’t take the text';
+    case 'no-connect': return 'no Connect option (invite pending, already connected, or Follow-only)';
+    case 'no-add-note': return 'Add a note didn’t appear after Connect';
+    case 'no-note-box-after-add': return 'the note box didn’t appear after Add a note';
+    case 'busy': return 'still working on the last click';
     default: return 'something went wrong (see the tab’s console)';
   }
 }
 
 // Click → run the fill script in the current tab → show green or red.
 async function run() {
-  const { paused, template } = await loadSettings();
+  const { paused, template, alsoConnect } = await loadSettings();
   if (paused) {
     showStatus('⏸ Paused');
     return;
@@ -64,15 +72,21 @@ async function run() {
   try {
     const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
     const target = { tabId: tab.id };
-    // Hand the template to fill.js, then run the lookups and the fill.
-    await chrome.scripting.executeScript({
-      target,
-      func: (input) => { globalThis.ReachoutInput = input; },
-      args: [{ template }],
+
+    // fill.js says when it starts clicking, so the popup can show it.
+    chrome.runtime.onMessage.addListener((message, sender) => {
+      if (sender.tab?.id === tab.id && message?.reachoutStatus === 'opening') {
+        showStatus('⏳ Opening Connect…');
+      }
     });
+
+    // Load the lookups and the fill script, then run it. If the popup closes while
+    // it runs, the steps still finish in the page; only this status is lost.
+    await chrome.scripting.executeScript({ target, files: ['selectors.js', 'fill.js'] });
     const [injection] = await chrome.scripting.executeScript({
       target,
-      files: ['selectors.js', 'fill.js'],
+      func: (input) => globalThis.ReachoutRun(input),
+      args: [{ template, alsoConnect }],
     });
     const result = injection?.result;
 
@@ -109,9 +123,10 @@ async function showStatusView() {
 }
 
 async function showSettingsView() {
-  const { template, paused } = await loadSettings();
+  const { template, paused, alsoConnect } = await loadSettings();
   el.template.value = template;
   el.paused.checked = paused;
+  el.alsoConnect.checked = alsoConnect;
   setSaveNote('');
   el.statusView.hidden = true;
   el.settingsView.hidden = false;
@@ -135,17 +150,19 @@ async function saveTemplate() {
   }
 }
 
-async function savePaused() {
+// Switches save as soon as they're flipped.
+async function saveSwitch(key, checkbox, name) {
   try {
-    await chrome.storage.sync.set({ paused: el.paused.checked });
+    await chrome.storage.sync.set({ [key]: checkbox.checked });
   } catch (err) {
-    setSaveNote(`Couldn’t save the pause setting: ${err.message}`, true);
+    setSaveNote(`Couldn’t save the ${name} setting: ${err.message}`, true);
   }
 }
 
 el.openSettings.addEventListener('click', showSettingsView);
 el.back.addEventListener('click', showStatusView);
 el.save.addEventListener('click', saveTemplate);
-el.paused.addEventListener('change', savePaused);
+el.paused.addEventListener('change', () => saveSwitch('paused', el.paused, 'pause'));
+el.alsoConnect.addEventListener('change', () => saveSwitch('alsoConnect', el.alsoConnect, '“Also connect?”'));
 
 run();

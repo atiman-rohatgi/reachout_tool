@@ -214,3 +214,19 @@ A log of decisions for this project: what was decided, why, and what else was co
 **Decision:** Settings get a switch called **Also connect?**, on by default. On: clicking the icon opens Connect (or More → Connect) → Add a note, then fills (V2). Off: clicking the icon only fills an already open note box (V1). Either way, if the note box is already open, it just fills. Built together with M5 and M6.
 **Why:** If the automatic clicking stops working, or LinkedIn seems to react to it, I can drop back to fill-only without touching the code.
 **Considered:** No switch, V2 only.
+
+### V2 details the spec didn't cover (build chat, M5 + M6)
+Decided while building, to keep to the "only click what's clearly recognized" rule:
+- **The 300-character check runs before any click.** If the filled note would be too long, it's red and nothing is clicked, instead of opening the dialog and then failing.
+- **If the "Add a note?" dialog is already open**, Connect has already been clicked, so it goes straight to clicking Add a note instead of clicking Connect again.
+- **The note box doesn't appear after Add a note** → red "the note box didn't appear after Add a note", a third stop message next to the two in the spec.
+- **A second click on the icon while the first is still clicking through** is refused with red "still working on the last click", so nothing gets clicked twice.
+- **Each wait gives up after 5 seconds.**
+- **Only visible elements are clicked** (the page holds hidden copies of some buttons).
+- **The More menu's Connect is recognized** as: added to the page after More was clicked, visible text exactly "Connect", outside the top card and outside the "More profiles for you" sidebar. It's clicked only if exactly one such item exists. Its attributes are logged, to capture what the spec still lists as unknown.
+- **Clicks send the full sequence of pointer and mouse events** a real click produces, at a slightly random point near the middle of the button. Anything whose text or label mentions "Send" is refused outright.
+**Why:** Each keeps a wrong or doubled click from happening, or stops before the page is left half-done.
+
+### V2 tested
+**Status:** Tested on real profiles: the "Also connect?" switch, Connect visible, Connect under More (two profiles), no Connect (an existing connection), a pending invite, closing the popup mid-way, and a second click while running. All worked. The pacing feels slower than clicking by hand, which is fine. README updated for V2 (Use it, Settings, Red messages).
+**Noted for later:** On a pending invite it stops correctly, but the red message can't say which case it is ("invite pending, already connected, or Follow-only"), and it takes about 5 seconds because it opens More and waits for a Connect item that never comes. Recognizing the "Pending" button could give a clearer message. Not decided; no change for now.
