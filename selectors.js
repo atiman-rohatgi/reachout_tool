@@ -120,6 +120,16 @@ globalThis.ReachoutSelectors = {
     return this.visibleOnly([...topCard.querySelectorAll(this.CONNECT_LINK)])[0] ?? null;
   },
 
+  // Pending in the top card (an invite was already sent): a visible button or link
+  // whose text is exactly "Pending" or whose aria-label starts with "Pending".
+  // Only ever looked at, NEVER clicked: clicking it offers to withdraw the invite.
+  pendingButton(topCard) {
+    const candidates = [...topCard.querySelectorAll('button, a, [role="button"]')].filter(
+      (el) => this.text(el) === 'Pending' || (el.getAttribute('aria-label') ?? '').startsWith('Pending'),
+    );
+    return this.visibleOnly(candidates)[0] ?? null;
+  },
+
   // More in the top card: a button labelled "More" (aria-label or its visible text).
   // The same label is used elsewhere (top navigation), so only the top card is searched.
   moreButton(topCard) {

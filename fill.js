@@ -7,7 +7,8 @@
 //   2. note box already open → read name + company → fill (V1), whatever the switch says
 //   3. "Also connect?" off → red "open Connect → Add a note first"
 //   4. read name + company BEFORE any click; missing → red, nothing clicked
-//   5. click this person's Connect (top card, or More → Connect), then Add a note
+//   5. invite already pending → red at once, nothing clicked (M7); otherwise click
+//      this person's Connect (top card, or More → Connect), then Add a note
 //   6. fill the note
 // It only clicks what it positively recognizes (Connect, More, the menu's Connect,
 // Add a note), never Send. If the next thing doesn't appear, it stops and leaves the
@@ -258,12 +259,14 @@
   }
 
   // Pauses 0.7–1.6 s like a person would, then clicks with the full sequence of
-  // pointer and mouse events a real click produces. Refuses anything labelled Send.
+  // pointer and mouse events a real click produces. Refuses anything labelled Send
+  // or Pending (clicking Pending offers to withdraw the invite).
   // Returns false (and clicks nothing) if the element is gone or hidden after the pause.
   async function humanClick(el, what) {
     const label = `${S.text(el)} ${el.getAttribute('aria-label') ?? ''}`;
-    if (/\bsend\b/i.test(label)) {
-      warn(`Click: refused to click ${what} because its label mentions Send: "${label.trim()}"`);
+    const refused = label.match(/\b(send|pending)\b/i);
+    if (refused) {
+      warn(`Click: refused to click ${what} because its label mentions ${refused[1]}: "${label.trim()}"`);
       return false;
     }
 
@@ -412,7 +415,17 @@
 
     if (openBox) return fill(openBox, note, found);
 
-    // 5. Open Connect → Add a note
+    // 5a. Invite already pending → stop at once: no More, no clicks, Pending never clicked.
+    const pending = S.pendingButton(topCard);
+    log('Pending: looked for a visible "Pending" button in the top card →', pending
+      ? `found <${pending.tagName.toLowerCase()}> text="${S.text(pending)}" aria-label="${pending.getAttribute('aria-label') ?? ''}" href="${pending.getAttribute('href') ?? ''}"`
+      : 'not found');
+    if (pending) {
+      log('Stopped (pending). Nothing was clicked; the page is left as it is.');
+      return { ok: false, reason: 'pending', ...found };
+    }
+
+    // 5b. Open Connect → Add a note
     tellPopup('opening');
     const opened = await openNoteBox(topCard);
     if (!opened.noteBox) {

@@ -46,6 +46,7 @@ function redReason(result) {
     case 'no-company': return 'couldn’t find the company';
     case 'too-long': return `the note would be ${result.length} characters (limit 300)`;
     case 'not-accepted': return 'the note box didn’t take the text';
+    case 'pending': return 'invite already pending';
     case 'no-connect': return 'no Connect option (invite pending, already connected, or Follow-only)';
     case 'no-add-note': return 'Add a note didn’t appear after Connect';
     case 'no-note-box-after-add': return 'the note box didn’t appear after Add a note';

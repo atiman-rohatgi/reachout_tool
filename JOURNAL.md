@@ -246,3 +246,10 @@ Decided while building, to keep to the "only click what's clearly recognized" ru
 
 ### Docs cleanup
 **Decision:** Removed the keyboard shortcut and daily counter from all docs. Neither is planned.
+
+### M7 details the spec didn't cover (build chat)
+**Decision:** The Pending check runs after the name, company and 300-character checks (spec step 4) and before the popup shows "⏳ Opening Connect…", so a pending profile goes straight to red without that message flashing up. The Pending element is logged (tag, text, aria-label, href) to capture what it really is. The refuse-to-click rule now refuses anything whose text or label mentions "Send" or "Pending".
+**Why:** "Opening Connect…" would be misleading when nothing is going to be clicked.
+
+### M7 tested
+**Status:** Tested on real profiles: a pending invite (red "invite already pending" at once, nothing clicked), a normal Connect profile and a Connect-under-More profile (both work as before), and an existing connection. README's red-messages table now includes "invite already pending".
