@@ -253,3 +253,45 @@ Decided while building, to keep to the "only click what's clearly recognized" ru
 
 ### M7 tested
 **Status:** Tested on real profiles: a pending invite (red "invite already pending" at once, nothing clicked), a normal Connect profile and a Connect-under-More profile (both work as before), and an existing connection. README's red-messages table now includes "invite already pending".
+
+---
+
+## 2026-12-09
+
+### LinkedIn change broke Connect and Add a note
+**What happened:** The extension stopped working: on profiles with a visible Connect it said "no Connect option", and on Connect-under-More profiles it clicked Connect but then didn't find Add a note. Captured both console logs and screenshots of the More menu and both dialogs in `test-pages/2026-12-09/`.
+**Found:**
+1. The Connect link's `href` is now the person's profile URL instead of `/preload/custom-invite/…`. The extension required the old `href`, so it never found the top-card Connect. The `aria-label` ("Invite … to connect") is unchanged.
+2. The Connect dialogs look slightly different (a "Premium" bar, the counter inside the note box), and after Connect the extension couldn't find Add a note. Most likely the dialog moved out of `#interop-outlet`'s shadow root. Not confirmed.
+**Decision:** Fix (1) by finding Connect by its `aria-label` only, scoped to the top card. For (2), widen the dialog search (the old shadow root, other shadow roots, same-origin frames, page dialogs) and log where the dialog is found, so the next test shows exactly where it lives. Details in PROJECT_SPEC.md §13, "Changes seen 2026-12-09".
+
+### Fix details the request didn't cover (build chat)
+- **Connect is matched by its label on any element**, not only `<a>`, still only inside the top card and only visible copies. If LinkedIn turns the link into a button, it keeps working.
+- **"Page dialogs" also include `[aria-modal="true"]`**, alongside `[role="dialog"]`, `[role="alertdialog"]` and `<dialog>`, because restyled dialogs often mark themselves that way.
+- **The note box must now be visible** (before, a hidden copy would have counted), in line with "first visible match".
+- **When a wait for the dialog times out, extra diagnostics go to the console:** a summary of every place holding a dialog, an "Add a note" button or a textarea, and where the text "Add a note" (and the dialog titles) appears anywhere, including outside the four places. This is logging only; nothing found that way is ever clicked.
+**Why:** The cause of (2) isn't confirmed, so one failed test should be enough to show where the dialog really is.
+**Seen in the 2026-12-09 screenshots:** the "Add a note to your invitation?" dialog is open on the Connect-under-More profile. If that came from the extension's click, the click works and only the lookup misses the dialog. The new "page address" and "dialog probe" lines will confirm it.
+
+### Add a note: found where it moved (docs chat)
+**What:** Captured the JS path and outerHTML of the "Add a note" button (`test-pages/2026-12-09/notes.txt`). The first Connect dialog is now a native `<dialog>` in the page under `#root`, not in `#interop-outlet`'s shadow root, and **Add a note is an `<a>` link, not a `<button>`**. That's why the lookup failed: it only looked at buttons. The note box wasn't captured.
+**Decision:** The widened search already covers page `<dialog>`s (place 4). The fix is to also accept a link (`a`) with the exact text "Add a note". Recorded in PROJECT_SPEC.md §13.
+
+### Add a note as a link: safety check before clicking (build chat)
+**Decision:** Add a note is now found as a link or button (`a, button, [role="button"]`) with text or aria-label exactly "Add a note", still only in the dialog places. Before clicking, its `href` is logged. If the `href` would leave the page (anything other than none, empty, `#…`, or the current profile's own address), it isn't clicked and the popup shows red "Add a note links to another page, so it wasn't clicked (see the tab's console)", a new stop message. The dialog probe also lists editable (`contenteditable`) elements inside dialogs, to show whether the note box is no longer a textarea.
+**Why:** A link can navigate away, which would leave the page half-done; the stop rule says to click only what's clearly safe.
+
+### Note box is now a rich-text editor (docs chat)
+**What:** With the Connect and Add a note fixes in, the extension opened the note box but showed "the note box didn't appear after Add a note". The NOTE BOX capture in `test-pages/2026-12-09/notes.txt` shows why: the note box is no longer a `<textarea>` but a `<div contenteditable="true" role="textbox" aria-placeholder="Ex: We know each other from...">` (a Tiptap/ProseMirror editor) in the same page `<dialog>`. The lookup only accepted textareas, and the fill code only knows how to fill a textarea.
+**Decision:** Recognize the editor by `contenteditable`, `role="textbox"` and the placeholder (or by sitting in the "Add a note to your invitation" dialog), searching the open `<dialog>` first. Fill it by selecting its contents and inserting text the way typing or pasting would, then check its text. Keep the textarea path as a fallback. Recorded in PROJECT_SPEC.md §13 and §7.4.
+
+### Filling the editor: details (build chat)
+- **Order of attempts:** (1) the editor's "insert text" command on its selected contents; (2) if the text doesn't match, one paste event carrying the note as plain text; (3) if the text matches but the template's line breaks were lost, type the note line by line, with a paragraph break (what Enter does) between lines, so blank lines stay blank. Never sets `innerHTML` or `textContent`.
+- **How "matches" is checked:** the editor's text is read paragraph by paragraph (a `<br>` inside a paragraph counts as a line break; one at the very end of a paragraph doesn't, since it's only there to give an empty line its height). Text matches when it equals the note ignoring whitespace and non-breaking spaces; line breaks are kept when every line matches.
+- **The textarea fallback stays strict:** a textarea counts only if it's `#custom-message`, has the "Ex: We know each other" placeholder, or sits in the "Add a note to your invitation" dialog. Never just any textarea (a same-origin iframe on the page holds an unrelated one).
+- **After filling, the log shows** LinkedIn's counter (e.g. "251/300") and whether Send is enabled. Both are only read, never clicked.
+- **Class names** (tiptap/ProseMirror) appear only in the log as a hint, never in a lookup.
+**Why:** The editor ignores or undoes direct changes to its contents, so text has to go in the way a person's typing or pasting would, and the result has to be checked rather than assumed.
+
+### 2026-12-09 fixes tested
+**Status:** After the Connect label, "Add a note" link and rich-text note box fixes, the extension works again on real profiles. Connect visible, Connect under More, the note box opened by hand ("Also connect?" off) and a pending profile all behave as before the LinkedIn change.

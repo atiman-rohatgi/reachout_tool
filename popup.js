@@ -49,6 +49,7 @@ function redReason(result) {
     case 'pending': return 'invite already pending';
     case 'no-connect': return 'no Connect option (invite pending, already connected, or Follow-only)';
     case 'no-add-note': return 'Add a note didn’t appear after Connect';
+    case 'add-note-leaves-page': return 'Add a note links to another page, so it wasn’t clicked (see the tab’s console)';
     case 'no-note-box-after-add': return 'the note box didn’t appear after Add a note';
     case 'busy': return 'still working on the last click';
     default: return 'something went wrong (see the tab’s console)';

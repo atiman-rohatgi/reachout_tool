@@ -198,7 +198,14 @@
   // First try the browser's own "insert text" command, which replaces the selection
   // and fires a real input event. If that doesn't take, set the value directly and
   // fire the input event ourselves. Either way, make sure an input event was fired.
-  function putText(box, text) {
+  // If the note box is inside an iframe, that frame's document and constructors are
+  // used (its execCommand, its textarea value setter, its Event), not the top page's.
+  function putTextInTextarea(box, text) {
+    const doc = box.ownerDocument;
+    const win = doc.defaultView;
+    const inFrame = doc !== document;
+    if (inFrame) log('Fill: the note box is inside an iframe; using that frame\'s document.');
+
     let inputEvents = 0;
     const countInput = () => { inputEvents += 1; };
     box.addEventListener('input', countInput);
@@ -207,7 +214,7 @@
     box.select(); // replace whatever is already in the box
     let inserted = false;
     try {
-      inserted = document.execCommand('insertText', false, text) && box.value === text;
+      inserted = doc.execCommand('insertText', false, text) && box.value === text;
     } catch (err) {
       log('Fill: insertText command threw:', err.message);
     }
@@ -215,11 +222,13 @@
 
     if (!inserted) {
       // Use the native setter so a framework watching the value sees the change.
-      const setValue = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set;
+      const TextArea = win?.HTMLTextAreaElement ?? HTMLTextAreaElement;
+      const setValue = Object.getOwnPropertyDescriptor(TextArea.prototype, 'value').set;
       setValue.call(box, text);
     }
     if (inputEvents === 0) {
-      box.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
+      const InputEvent = win?.Event ?? Event;
+      box.dispatchEvent(new InputEvent('input', { bubbles: true, composed: true }));
       log('Fill: fired an input event');
     } else {
       log('Fill: input event fired by the browser');
@@ -231,9 +240,129 @@
     return box.value === text;
   }
 
-  function fill(noteBox, note, found) {
-    if (noteBox.value) log('Fill: the note box already had text; replacing it.');
-    const filled = putText(noteBox, note);
+  // ---- rich-text editor note box (since 2026-12-09) ----
+  // The editor (tiptap/ProseMirror) keeps its own copy of the text and undoes direct
+  // changes, so innerHTML/textContent are never set. Text goes in the way typing or
+  // pasting would.
+
+  // Whitespace and non-breaking spaces don't count when comparing text.
+  const squash = (s) => s.replace(/[\s ]+/g, ' ').trim();
+
+  // The editor's text as lines: each paragraph is a line, and a <br> inside a
+  // paragraph is a line break (a <br> that's the paragraph's last child is just the
+  // placeholder an empty or trailing line needs, not a break).
+  function editorLines(box) {
+    const textOf = (node) => [...node.childNodes].map((n) => {
+      if (n.nodeType === Node.TEXT_NODE) return n.data;
+      if (n.nodeName === 'BR') return n === node.lastChild ? '' : '\n';
+      return n.nodeType === Node.ELEMENT_NODE ? textOf(n) : '';
+    }).join('');
+    const blocks = [...box.children].filter((el) => /^(P|DIV|H[1-6]|LI|BLOCKQUOTE|PRE)$/.test(el.tagName));
+    if (!blocks.length) return textOf(box).split('\n');
+    return blocks.flatMap((block) => textOf(block).split('\n'));
+  }
+
+  function checkEditor(box, note) {
+    const lines = editorLines(box);
+    const noteLines = note.split('\n');
+    return {
+      textOk: squash(lines.join(' ')) === squash(note),
+      linesOk: lines.length === noteLines.length && lines.every((l, i) => squash(l) === squash(noteLines[i])),
+      lineCount: lines.length,
+    };
+  }
+
+  // Selects the editor's contents only (a Range over the editor, not the whole page).
+  async function selectEditor(box, collapseToEnd = false) {
+    const doc = box.ownerDocument;
+    box.focus();
+    const range = doc.createRange();
+    range.selectNodeContents(box);
+    if (collapseToEnd) range.collapse(false);
+    const selection = doc.getSelection();
+    selection.removeAllRanges();
+    selection.addRange(range);
+    await sleep(30); // let the editor pick up the new selection
+  }
+
+  async function putTextInEditor(box, note) {
+    const doc = box.ownerDocument;
+    const win = doc.defaultView;
+    const noteLineCount = note.split('\n').length;
+    const multiline = noteLineCount > 1;
+    const report = (step, check) => log(`Fill (editor): ${step} → text matches: ${check.textOk}`
+      + (multiline ? `, line breaks kept: ${check.linesOk} (${check.lineCount} of ${noteLineCount} lines)` : ''));
+
+    // 1. The editor's own "insert text" command, like typing.
+    await selectEditor(box);
+    try {
+      doc.execCommand('insertText', false, note);
+    } catch (err) {
+      log('Fill (editor): insertText command threw:', err.message);
+    }
+    await sleep(50);
+    let check = checkEditor(box, note);
+    report('insertText command', check);
+
+    // 2. Text didn't match: try once with a paste event carrying the note as plain text.
+    if (!check.textOk) {
+      await selectEditor(box);
+      const data = new (win?.DataTransfer ?? DataTransfer)();
+      data.setData('text/plain', note);
+      const Paste = win?.ClipboardEvent ?? ClipboardEvent;
+      box.dispatchEvent(new Paste('paste', { clipboardData: data, bubbles: true, cancelable: true, composed: true }));
+      await sleep(50);
+      check = checkEditor(box, note);
+      report('paste event', check);
+    }
+
+    // 3. Text is right but the line breaks were lost: type it line by line, with a
+    //    paragraph break (what Enter does) between lines. Blank lines stay blank.
+    if (check.textOk && multiline && !check.linesOk) {
+      log('Fill (editor): line breaks were lost; typing the note line by line instead.');
+      await selectEditor(box);
+      doc.execCommand('delete');
+      await sleep(10);
+      const lines = note.split('\n');
+      for (let i = 0; i < lines.length; i += 1) {
+        if (i > 0) {
+          doc.execCommand('insertParagraph');
+          await sleep(10);
+        }
+        if (lines[i]) {
+          doc.execCommand('insertText', false, lines[i]);
+          await sleep(10);
+        }
+      }
+      await sleep(50);
+      check = checkEditor(box, note);
+      report('line by line', check);
+    }
+
+    if (multiline) {
+      log('Fill (editor): line breaks came out as', check.linesOk
+        ? `separate lines, ${check.lineCount} as in the template`
+        : `${check.lineCount} line(s) instead of the template's ${noteLineCount}`);
+    }
+
+    await selectEditor(box, true); // cursor at the end, ready to edit
+    return check.textOk;
+  }
+
+  async function fill(noteBox, note, found) {
+    const editor = S.isEditor(noteBox);
+    log('Fill: the note box is', editor
+      ? `a rich-text editor${noteBox.classList.contains('ProseMirror') ? ' (tiptap/ProseMirror)' : ''}`
+      : 'a textarea');
+    const before = editor ? editorLines(noteBox).join('\n') : noteBox.value;
+    if (squash(before)) log('Fill: the note box already had text; replacing it.');
+
+    const filled = editor ? await putTextInEditor(noteBox, note) : putTextInTextarea(noteBox, note);
+
+    await sleep(300); // give LinkedIn a moment to update its counter and Send
+    log('After fill: LinkedIn counter →', S.noteCounterText(noteBox) ?? 'not found',
+      '| Send button →', S.sendButtonState(noteBox), '(read only, never clicked)');
+
     log('Result:', filled ? 'filled. Review the note and click Send yourself.' : 'the note box did not take the text.');
     return filled ? { ok: true, ...found } : { ok: false, reason: 'not-accepted', ...found };
   }
@@ -345,30 +474,64 @@
     }
   }
 
+  // Logs where dialogs, "Add a note" buttons and textareas exist right now, across
+  // all the places the dialog lookups search (selectors.js, "Connect dialog").
+  function logDialogProbe(when) {
+    const { placesSearched, interesting } = S.probeDialogs();
+    log(`Dialog probe (${when}): searched ${placesSearched} places;`,
+      interesting.length ? `${interesting.length} hold a dialog, "Add a note" or a textarea:` : 'none holds a dialog, "Add a note" or a textarea.',
+      ...interesting);
+  }
+
   // Opens Connect → Add a note. Returns { noteBox } or { reason }.
   async function openNoteBox(topCard) {
     // If the first dialog ("Add a note to your invitation?") is already open, Connect
     // was clicked already: go straight to Add a note.
-    let addNote = S.addNoteButton();
+    let addNote = S.findAddNoteButton();
     if (addNote) {
       log('Dialog: the "Add a note?" dialog is already open; not clicking Connect again.');
     } else {
+      const addressBefore = location.href;
       if (!(await clickConnect(topCard))) return { reason: 'no-connect' };
 
-      const next = await waitFor('"Add a note" or the note box', () => S.noteBox() || S.addNoteButton());
-      if (!next) return { reason: 'no-add-note' };
-      if (next.tagName === 'TEXTAREA') {
-        log('Dialog: the note box appeared straight away; skipping Add a note.');
-        return { noteBox: next };
+      log('After Connect: page address', location.href === addressBefore ? 'unchanged' : 'CHANGED (the click navigated)');
+      logDialogProbe('right after clicking Connect');
+
+      const next = await waitFor('"Add a note" or the note box', () => S.findNoteBox() || S.findAddNoteButton());
+      if (!next) {
+        log('After Connect: page address', location.href === addressBefore ? 'still unchanged' : 'CHANGED (the click navigated)');
+        logDialogProbe('after waiting');
+        log('Text search: where "Add a note" appears anywhere →', S.findText('Add a note'));
+        log(`Text search: where "${S.NOTE_TITLE}?" appears anywhere →`, S.findText(`${S.NOTE_TITLE}?`));
+        return { reason: 'no-add-note' };
+      }
+      if (S.isNoteBoxElement(next.el)) {
+        log('Dialog: the note box appeared straight away; skipping Add a note →', S.describeMatch(next));
+        return { noteBox: next.el };
       }
       addNote = next;
     }
 
-    log('Dialog: found Add a note →', describe(addNote));
-    if (!(await humanClick(addNote, 'Add a note'))) return { reason: 'no-add-note' };
+    log('Dialog: found Add a note →', S.describeMatch(addNote));
 
-    const noteBox = await waitFor('the note box', () => S.noteBox());
-    return noteBox ? { noteBox } : { reason: 'no-note-box-after-add' };
+    // Add a note is now a link. Never click it if it would take the page elsewhere.
+    const href = addNote.el.getAttribute('href');
+    log('Dialog: Add a note href →', href === null ? '(none)' : `"${href}"`);
+    if (S.hrefLeavesPage(href)) {
+      warn('Dialog: Add a note links to another address, which would leave the page. Not clicking it.');
+      return { reason: 'add-note-leaves-page' };
+    }
+
+    if (!(await humanClick(addNote.el, 'Add a note'))) return { reason: 'no-add-note' };
+
+    const noteBox = await waitFor('the note box', () => S.findNoteBox());
+    if (!noteBox) {
+      logDialogProbe('after waiting for the note box');
+      log(`Text search: where "${S.NOTE_TITLE}" appears anywhere →`, S.findText(S.NOTE_TITLE));
+      return { reason: 'no-note-box-after-add' };
+    }
+    log('Dialog: found the note box →', S.describeMatch(noteBox));
+    return { noteBox: noteBox.el };
   }
 
   // Tells the popup (if still open) that clicking has started. Not a network request:
@@ -394,9 +557,9 @@
     }
 
     // 2. Note box already open → fill, whatever the switch says
-    const openBox = S.noteBox();
-    log('Note box: looked for textarea#custom-message inside #interop-outlet\'s shadow root →',
-      openBox ? 'found' : 'not found');
+    const openMatch = S.findNoteBox();
+    log('Note box: looked for an open note box (shadow roots, iframes, page dialogs) →', S.describeMatch(openMatch));
+    const openBox = openMatch?.el ?? null;
 
     // 3. Switch off and no note box → V1's red
     if (!openBox && !alsoConnect) return { ok: false, reason: 'no-note-box' };

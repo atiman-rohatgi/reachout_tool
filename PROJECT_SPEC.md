@@ -151,7 +151,7 @@ If the company came from source 2 or 3, still fill, and add "(company from …, 
 - If no template is saved, show red ("add your template in settings first") and do nothing else.
 - Replace `{name}` and `{company}`. Nothing else in the template changes.
 - If the note box already has text, it's replaced. Clicking the icon again simply refills, and any edits made in the box are lost.
-- Put the text into the note box the way typing or pasting would, so LinkedIn registers it and Send becomes clickable. (Setting the text alone isn't enough; the script must also send the "input" signal a browser sends when you type.)
+- Put the text into the note box the way typing or pasting would, so LinkedIn registers it and Send becomes clickable. Since 2026-12-09 the note box is a rich-text editor, not a textarea (§13), so this means selecting its contents and inserting text, not setting a value. (Setting the text alone isn't enough; the script must also send the "input" signal a browser sends when you type.)
 - Leave the cursor in the note box so you can edit right away.
 - Safety check: if the filled note is over 300 characters (the Premium limit), show red instead of letting LinkedIn cut it off. Your template is already under 300, so this only matters for very long company names.
 
@@ -246,7 +246,7 @@ M5 and M6 (and the switch) are built and tested together.
 
 ## 13. LinkedIn page notes
 
-What real profile pages showed. Profile 1: Connect visible, captured 2026-12-02. Profile 2: Connect under More, captured 2026-12-03. Both use LinkedIn's newer profile layout, dark theme, English. Recheck these whenever something stops working. Examples below use made-up names.
+What real profile pages showed. Profile 1: Connect visible, captured 2026-12-02. Profile 2: Connect under More, captured 2026-12-03. Then LinkedIn changed things around 2026-12-09 (see "Changes seen 2026-12-09" below; console logs and dialog screenshots in `test-pages/2026-12-09/`). Both use LinkedIn's newer profile layout, dark theme, English. Recheck these whenever something stops working. Examples below use made-up names.
 
 **General**
 - **CSS class names are scrambled** (e.g. `ifxjri ifxjw5 …`) and change between LinkedIn releases. Never use them. Confirmed: between the two captures, one day apart, every class name's prefix changed (`ifx…` → `i5r…`).
@@ -259,7 +259,7 @@ What real profile pages showed. Profile 1: Connect visible, captured 2026-12-02.
 - **Name:** the `<h2>` inside the top card, holding the full name. A `<p>` with the name also exists in a small header elsewhere on the page; don't use that.
 - **Headline:** a `<p>` right after the name/degree lines, e.g. "Recruiter at Acme" or "Talent Operations @ Acme" (both forms seen). Profile 2 also has a hidden "Acme · University of Somewhere" line after it; the visible-first rule skips it.
 - **Company (right side):** a clickable block containing a small icon whose `id` starts with `company-accent`, followed by the company name in a `<p><span>`. The school line below it uses an icon whose `id` starts with `school-accent`. Use the `company-accent` icon to tell which line is the company.
-- **Connect:** a link (`<a>`, not a button) with `aria-label="Invite Jane Doe to connect"` and `href` containing `/preload/custom-invite/?vanityName=`. The label carries the full name, which is useful as a cross-check. Other people's Connect links on the page ("More profiles for you") have the same kind of label, so only look inside the top card.
+- **Connect:** a link (`<a>`, not a button) with `aria-label="Invite Jane Doe to connect"`. Until 2026-12-08 its `href` contained `/preload/custom-invite/?vanityName=`; **since 2026-12-09 the `href` is just the person's profile URL**, so don't rely on the `href`. Its `componentkey` looks like `ConnectButtonstate:invitation:urn:li:member:<id>_connect`. The label carries the full name, which is useful as a cross-check. Other people's Connect links on the page ("More profiles for you") have the same kind of label, so only look inside the top card.
   - **Connect isn't always there.** On profile 2 (3rd-degree, with **Message · Follow · More** as the buttons), the top card has no Connect link at all, not even a hidden copy. So the name cross-check from the Connect label isn't available on those profiles, and the heading alone is used (V1 already handles this). For V2, "no Connect link in the top card" means: look under More.
 - **More:** a `<button type="button" aria-label="More" aria-expanded="false">` with a "…" icon (`id="ellipses-horizontal-fill-small"`). The label is also used elsewhere (e.g. the top navigation's menu), so only look inside the top card. `aria-expanded` is presumably `"true"` while the menu is open (not confirmed).
 - **Follow:** `<button aria-label="Follow Jane Doe">` on profiles where Follow replaces Connect.
@@ -267,7 +267,7 @@ What real profile pages showed. Profile 1: Connect visible, captured 2026-12-02.
 **More menu (V2)**
 - The menu **isn't in the page until More is clicked**. It's then added outside the top card, in a container with a generated id (`_r_88_` in the capture), so it can't be found by id, and lookups must not be limited to the top card.
 - Items seen, in order: Send profile in a message · Save to PDF · **Connect** · Report *First name* · Block *First name* · About this member.
-- The **Connect** item is a link (`<a>`) whose visible text is a `<p>Connect</p>`. Its other attributes (`href`, `aria-label`, `role`) aren't captured yet.
+- The **Connect** item is a link (`<a>`) whose visible text is a `<p>Connect</p>`. Seen 2026-12-09 (from the extension's log): `href` = the person's profile URL, `aria-label="Invite Jane Doe to connect"`, `role="menuitem"`, `componentkey="ConnectButtonstate:invitation:urn:li:member:<id>_connect"`.
 - The "Report *First name*" item shows LinkedIn's own idea of the first name, a possible extra cross-check in V2.
 
 **Experience section**
@@ -276,10 +276,20 @@ What real profile pages showed. Profile 1: Connect visible, captured 2026-12-02.
 - Each entry's company logo has `role="img"` and `aria-label="Acme logo"`, the cleanest source for the company name.
 - The first entry's text runs: job title, company, dates, location. People with several roles at one company may be grouped differently. Not seen in the sample yet.
 
+**Changes seen 2026-12-09**
+- **Connect `href` changed** (see Top card above). The extension required `/preload/custom-invite/` in the `href`, so it stopped finding the top-card Connect, fell back to More, and found no Connect there. Same reason the name cross-check from the Connect label now says "not found".
+- **The Connect dialogs were restyled and moved.** Same titles and buttons, but the step 2 dialog now has a "Premium" bar at the top and the `0/300` counter sits inside the note box.
+  - **Where (confirmed from the JS path):** the step 1 dialog is now a native `<dialog>` element in the normal page, under `#root`, **not** in `#interop-outlet`'s shadow root.
+  - **Add a note is now a link:** an `<a>` holding `<span>Add a note</span>`, not a `<button>`. The extension only looked at buttons, which is why it waited 5 s and gave up even though the dialog was open.
+  - **Class names changed again** (`mqx…` now).
+  - **Note box: no longer a `<textarea>`** (confirmed from the JS path and outerHTML). It's now a rich-text editor inside the same `<dialog>` under `#root`: a `<div contenteditable="true" role="textbox" aria-placeholder="Ex: We know each other from...">` holding a `<p>`. (The editor is the open-source Tiptap/ProseMirror library, so the div also has `class="tiptap ProseMirror …"`. Those two class names come from the library, not LinkedIn's scrambled ones, but the lookup should still rely on `role`, `contenteditable` and `aria-placeholder`.)
+  - **Filling it is different from a textarea:** there's no `.value`, `.select()` or `setSelectionRange()`. Text has to go in the way typing or pasting would (select the editor's contents, then the browser's insert-text command, or a paste event carrying the text), and the check afterwards reads the editor's text instead of `.value`. Setting the HTML directly would likely be undone by the editor.
+  - **Other things on the page that could be mistaken for it:** the page holds about five `<dialog>` elements at once (only one open), and a same-origin iframe contains an unrelated `<textarea>`. So the lookup should search the open `<dialog>` first and only accept a box inside the dialog titled "Add a note to your invitation", or one with that placeholder.
+
 **Connect dialog (V1 depends on this)**
 - Step 1 dialog: "Add a note to your invitation?" with **Add a note** and **Send without a note** buttons.
 - Step 2 dialog: "Add a note to your invitation" with the note box (placeholder "Ex: We know each other from…"), a `0/300` counter, and **Cancel** / **Send**. Send stays disabled until there's text.
-- **The dialog lives inside a shadow root.** The page has `<div id="interop-outlet">`, and the dialog is inside its `shadowRoot`. The note box is the `<textarea id="custom-message">` in there. A normal `document.querySelector('#custom-message')` won't find it; the lookup must go through `#interop-outlet`'s `shadowRoot`. This is also why the saved HTML doesn't contain the dialog.
+- **Until 2026-12-08, the dialog lived inside a shadow root** (since 2026-12-09 it's a `<dialog>` in the page; see "Changes seen 2026-12-09"). The page has `<div id="interop-outlet">`, and the dialog was inside its `shadowRoot`. The note box is the `<textarea id="custom-message">` in there. A normal `document.querySelector('#custom-message')` won't find it; the lookup must go through `#interop-outlet`'s `shadowRoot`. This is also why the saved HTML doesn't contain the dialog.
 
 **Not captured yet** (none of this blocks anything now: V2 works without it. Only worth doing if something breaks or a red message needs to be clearer.)
 - From a Connect-under-More profile:
