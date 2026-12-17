@@ -1,6 +1,6 @@
 # Project Spec: Reachout Tool
 
-Status: **V1 and V2 done** (V1: M0–M4, real-use check passed 2026-12-05. V2: M5 + M6 + the "Also connect?" switch, then M7, all built and tested 2026-12-05). Nothing planned next; several templates is kept for later review. Decisions and the reasons behind them are logged in [JOURNAL.md](JOURNAL.md). Items still marked *(proposed)* are my recommendation, waiting for your yes.
+Status: **V1 and V2 done** (V1: M0–M4, real-use check passed 2026-12-05. V2: M5 + M6 + the "Also connect?" switch, then M7, all built and tested 2026-12-05). LinkedIn's 2026-12-09 changes are fixed and tested. **Next: V3**, saving job listings to a Google Sheet through an Apps Script link (§14), decided 2026-12-16, not started. Several templates is kept for later review. Decisions and the reasons behind them are logged in [JOURNAL.md](JOURNAL.md). Items still marked *(proposed)* are my recommendation, waiting for your yes.
 
 ---
 
@@ -22,6 +22,7 @@ Every profile is read on its own. There's no batching by company: name and compa
 |---|---|
 | **V1** (done) | You click Connect → Add a note yourself. Clicking the extension icon reads the first name and company and fills the template into the note box. |
 | **V2** (done) | The extension also clicks Connect (or More → Connect) and Add a note, with human-like pauses between clicks, then fills the note. It stops on pending, already connected, email required, or no Connect option. Can be turned off with the **Also connect?** switch. |
+| **V3** (next) | On any page that isn't a LinkedIn profile, read the role and company, let you edit them in the popup, and save them with the job's link to your Google Sheet. See §14. |
 | **Later** | Several templates, with one chosen as the default (whichever you picked last stays the default). Not decided yet; kept for later review. |
 
 ## 3. Scope
@@ -41,7 +42,7 @@ Every profile is read on its own. There's no batching by company: name and compa
 - Finding or choosing people, or visiting profiles automatically.
 - Running on any tab other than the one you clicked it on, or running without a click.
 - AI-written text. Only the placeholders change; every other character of the template stays exactly as written.
-- Sending any data anywhere.
+- Sending any data anywhere, except in V3: the company, role and job link you choose go to your own Google Sheet, only when you click Save. Nothing from LinkedIn profiles is ever sent. See §14.
 
 ## 4. Stack
 
@@ -299,8 +300,77 @@ What real profile pages showed. Profile 1: Connect visible, captured 2026-12-02.
 - V2 stop cases: the exact **Pending** element (M7 finds it by visible text "Pending" or an aria-label starting with "Pending", and logs its tag, text, aria-label and href to the console, but that output isn't recorded here yet), a 1st-degree connection, a Follow-only profile (no Connect even under More).
 - A profile with several roles at the same company, or with the top-card company hidden (only matters for backup company sources 2 and 3).
 
+## 14. V3: save job listings to a Google Sheet
+
+Decided 2026-12-16 (see the journal). Not started. All four job sites are checked (§14.2), so reading jobs (M8) can be built now; saving (M9) comes once your sheet and script are set up.
+
+### 14.1 What it does
+- **One click, two modes, decided by the page:**
+  - **LinkedIn profile** (`linkedin.com/in/…`): the connection steps, exactly as today (V1/V2).
+  - **Any other page**, LinkedIn job listings included: look for the job.
+- **Job found:** the popup shows **Company** and **Role** as editable fields, plus a **Save** button (from M9). The **link isn't shown**: it's taken from the page's address (cleaned for LinkedIn) and saved along with them. If only one of company and role is found, the other is left blank to fill in.
+- **Nothing found:** the popup only says "couldn't find the job on this page". No fields, no Save; that job goes into the sheet by hand (decided 2026-12-16).
+- **Save:** sends company, role and link to your sheet, which adds them as a new row with the word "link" linked to the job's address. Green "Saved" on success, red with the reason on failure.
+- **No duplicate check:** every Save adds a row. The sheet already flags duplicates itself.
+- Nothing is sent until you click Save.
+
+### 14.2 Reading the job page
+1. First, the job details many sites hide in the page for Google's job search (structured data describing the posting: title, company, and so on).
+2. Then a site rule, one per site on your list, kept in one file the way `selectors.js` is for LinkedIn. Built from the page captures you'll share.
+3. Otherwise blank.
+
+**Job sites (Q-V3b, 2026-12-16):** LinkedIn, Greenhouse, Ashby, Workday. Rippling is used rarely and is left out for now. The three public sites were checked directly on one real job page each (the docs chat opened them in a browser, no sign-in needed):
+
+| Site | Hidden job details (`JobPosting`) | Role | Company | Notes |
+|---|---|---|---|---|
+| **Ashby** (`jobs.ashbyhq.com`) | ✅ Present | its `title` | its `hiringOrganization.name` | The title had a trailing space: trim. Page title also reads "Role @ Company". |
+| **Workday** (`*.myworkdayjobs.com`) | ✅ Present, once the page has loaded (it fills itself in after a moment) | its `title` | its `hiringOrganization.name` | The title came HTML-escaped (`AI &amp; Automation…`): decode entities. The company came as "Acme, Inc.": strip legal suffixes the same way as for LinkedIn. Backup: the element with `data-automation-id="jobPostingHeader"` holds the role. |
+| **Greenhouse** (`job-boards.greenhouse.io`) | ❌ None | the page's `<h1>` (also `og:title`) | from the page title, which reads "Job Application for *Role* at *Company*": the text after the last " at " | Needs a small site rule. The logo's alt text ("Acme Logo") is a backup for the company. |
+| **LinkedIn jobs** (`linkedin.com/jobs/…`) | ❌ None (checked 2026-12-16 from a capture: a search for "JobPosting" only matches LinkedIn's internal ids inside links, not the hidden job details) | 1. The browser tab title, which reads "*Role* \| *Company* \| LinkedIn": everything before the second-to-last " \| ". 2. Backup: the first `<p>` after the company link at the top of the job | 1. The company link at the top of the job: `<a href="…/company/…" aria-label="Company, Acme.">`, so strip "Company, " and the final ".". 2. Backup: the logo's label "Company logo for, Acme.". 3. Backup: the tab title | Needs a site rule. **Link:** cleaned to `https://www.linkedin.com/jobs/view/<id>/`, dropping the tracking parts (`refId`, `trackingId`, …). The id comes from the address (`/jobs/view/<id>` or `currentJobId=<id>`), with the job block's `componentkey` (`JobDetails_ManageJobBanner_<id>`) as a backup. *(Proposed.)* |
+
+Embedded Greenhouse/Ashby boards on a company's own careers site weren't checked; they can be added later if they come up.
+
+**LinkedIn job page notes** (capture in `test-pages/jobs/`, a job opened from a search, 2026-12-16):
+- As on profiles, class names are scrambled (`dpf…` this time) and change often: never use them. Same goes for `#workspace`-based paths.
+- The tab-title format ("Role | Company | LinkedIn") is the simplest source, but it was only seen on the single-job view. On the search page, with the job shown next to the results list, the title may describe the search instead, so the rule should check that the title's company matches the company link before trusting it.
+- The page also holds many other jobs' ids (`currentJobId=…` links for similar jobs), so the job id must come from the address, or from this job's own block, never from the first id found in the page.
+
+### 14.3 Connecting to the sheet: Apps Script link
+- **What it is:** a small script attached to your sheet, published as a web link ("web app"). The extension sends each saved job to that link, and the script writes the row. The script's code lives in the project (without the link); you paste it into the sheet's Apps Script editor once.
+- **The script only writes, never reads.** Since there's no duplicate check, the link can't be used to read anything from your sheet. Anyone who has it could add rows, which is why it stays private.
+- **Where the link is kept:** pasted into the extension's settings and stored only on this computer (Chrome's local storage, not synced across computers), never in the project files or git.
+- **If the link leaks:** in the Apps Script editor, create a **new deployment** (which gives a new link), paste the new link into settings, and **archive the old deployment**, which switches the old link off. Editing the existing deployment keeps the same link, so it has to be a new one.
+- **Which columns (decided):** whoever installs the extension chooses, in its settings, which column gets the **company**, which the **role** and which the **link**. The choices are sent along with each save, so changing them never means editing the script. The link column always shows the word "link", linked to the job's address. *(Proposed: the tab name is set the same way, defaulting to the sheet's first tab.)*
+- **Anyone can use it with their own sheet:** each person sets up their own sheet, pastes the same Apps Script into it, and puts their own link, columns and secret word in the extension's settings. The README gets these setup steps in M9.
+
+**Never written down anywhere but the two settings (rule).** The actual Apps Script link and secret word never go into the docs, the code, a commit, a log line or a chat. The docs only describe that they exist. The project is on GitHub.
+
+**Secret word (decided 2026-12-16)**
+- You make up a word or phrase, ideally long and random like a password, and put it in two places:
+  1. **The script's settings** in the sheet (Apps Script's "Script properties"), not in the script's code. So the code can be shared and kept in the project without the secret.
+  2. **The extension's settings** (a field next to the link), stored only in Chrome on this computer, like the link. Not synced to your Google account.
+- Every Save sends the word inside the request along with company, role and link, never in the link itself, since addresses end up in logs and history.
+- The script checks it first. If it's missing or wrong, it writes nothing and answers with an error, and the popup shows red "the sheet refused the save (wrong secret word)".
+- **Changing it:** edit it in both places. No new deployment is needed, because the script reads it fresh on every save.
+- **What it protects against:** someone who has only the link. It doesn't protect against someone who can use your Chrome profile, since both are stored there. That's fine for this.
+
+### 14.4 What V3 changes in today's rules
+- **Data leaves the browser for the first time:** only to your own sheet's Apps Script link, only company, role and link, only when you click Save. The LinkedIn profile side keeps its rule of no network requests at all.
+- **New permission:** access to Google's Apps Script addresses (`script.google.com`, and `script.googleusercontent.com`, which the link hands off to). Nothing else new: `activeTab` already lets the extension read whichever page you click it on.
+- **Settings grows:** the Apps Script link and secret word (both stored only on this computer), and the company, role and link columns.
+- **Pause** *(proposed)* pauses both modes.
+
+### 14.5 Build plan *(proposed)*
+
+| # | Milestone | Done when | Status |
+|---|---|---|---|
+| M8 | Two modes + reading jobs | Clicking the icon on a profile does the LinkedIn steps exactly as today. On any other page, the popup shows the company and role (editable) read from the page, or "couldn't find the job on this page". Works on all four sites in §14.2: hidden job details first, then the site rules for LinkedIn jobs and Greenhouse. The link is worked out (cleaned for LinkedIn) and shown only in the console log. No Save yet. | Not started |
+| M9 | Saving to the sheet | Settings take the Apps Script link, secret word (both stored locally) and the three columns (this is where you set which column gets company, role and link). The Apps Script is in the project, with setup steps in the README. Save adds a row with "link" linked to the job; a wrong secret word is refused. Green / red result. | Not started |
+
+The site rules, first planned as M10, are part of M8 now that all four sites are checked.
+
 ---
 
 ## Open questions
 
-None right now. All questions so far are answered and logged in the journal.
+None right now. The job sites (Q-V3b) are settled: LinkedIn, Greenhouse, Ashby and Workday, all checked (§14.2). One thing to confirm while testing V3: whether the LinkedIn tab title still reads "Role | Company | LinkedIn" on the search page with the job shown on the right.

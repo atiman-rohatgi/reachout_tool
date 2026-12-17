@@ -1,11 +1,16 @@
-// Popup: opens when you click the toolbar icon.
-// - Status view: runs fill.js (with selectors.js) in the current tab right away and
-//   shows one line: Filled (green), Not filled + reason (red) or Paused.
+// Popup: opens when you click the toolbar icon. Two modes, decided by the page:
+// - LinkedIn profile (linkedin.com/in/…): runs fill.js (with selectors.js and
+//   clean.js) in the current tab right away and shows one line: Filled (green),
+//   Not filled + reason (red) or Paused.
+// - Any other page (job mode): runs job.js (with job-selectors.js and clean.js) and
+//   shows the job's Company and Role as editable fields, or red "couldn't find the
+//   job on this page".
 // - Settings view: template box, pause switch and "Also connect?" switch.
 //
 // Settings live in chrome.storage.sync:
 //   template    (string)  - saved exactly as typed, only when Save is clicked
-//   paused      (boolean) - saved as soon as the switch is flipped
+//   paused      (boolean) - saved as soon as the switch is flipped. Pauses the
+//                           profile mode only; job pages are still read.
 //   alsoConnect (boolean) - on by default; saved as soon as the switch is flipped.
 //                           On: open Connect → Add a note before filling (V2).
 //                           Off: only fill a note box you opened yourself (V1).
@@ -24,10 +29,24 @@ const el = {
   saveNote: document.getElementById('save-note'),
   paused: document.getElementById('paused'),
   alsoConnect: document.getElementById('also-connect'),
+  jobFields: document.getElementById('job-fields'),
+  jobCompany: document.getElementById('job-company'),
+  jobRole: document.getElementById('job-role'),
 };
 
 let saveNoteTimer = null;
 let lastStatus = null; // last result shown, so Back doesn't run the script again
+let mode = null; // 'profile' or 'job', decided by the page when the popup opens
+
+// A LinkedIn profile: linkedin.com/in/…
+function isProfilePage(url) {
+  try {
+    const u = new URL(url);
+    return /(^|\.)linkedin\.com$/.test(u.hostname) && u.pathname.startsWith('/in/');
+  } catch {
+    return false;
+  }
+}
 
 function loadSettings() {
   return chrome.storage.sync.get(DEFAULTS);
@@ -56,8 +75,50 @@ function redReason(result) {
   }
 }
 
-// Click → run the fill script in the current tab → show green or red.
+// Click → profile or job mode, decided by the current tab's address.
 async function run() {
+  let tab;
+  try {
+    [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+  } catch (err) {
+    showStatus(`🔴 Can’t run on this page (${err.message})`);
+    return;
+  }
+  mode = isProfilePage(tab?.url) ? 'profile' : 'job';
+  if (mode === 'profile') await runProfile();
+  else await runJob(tab);
+}
+
+// Job mode: read the company and role, show them as editable fields.
+// No Save yet (M9). The link is worked out in the page and only logged there.
+async function runJob(tab) {
+  showStatus('Reading the job…');
+  try {
+    const target = { tabId: tab.id };
+    await chrome.scripting.executeScript({ target, files: ['clean.js', 'job-selectors.js', 'job.js'] });
+    const [injection] = await chrome.scripting.executeScript({
+      target,
+      func: () => globalThis.ReachoutReadJob(),
+    });
+    const result = injection?.result;
+
+    if (result?.found) {
+      el.jobCompany.value = result.company ?? '';
+      el.jobRole.value = result.role ?? '';
+      el.jobFields.hidden = false;
+      lastStatus = '';
+    } else {
+      lastStatus = '🔴 Couldn’t find the job on this page';
+    }
+  } catch (err) {
+    // e.g. chrome:// pages and the Chrome Web Store, where extensions can't run
+    lastStatus = `🔴 Can’t run on this page (${err.message})`;
+  }
+  showStatus(lastStatus);
+}
+
+// Profile mode (V1/V2): run the fill script in the current tab → show green or red.
+async function runProfile() {
   const { paused, template, alsoConnect } = await loadSettings();
   if (paused) {
     showStatus('⏸ Paused');
@@ -84,7 +145,7 @@ async function run() {
 
     // Load the lookups and the fill script, then run it. If the popup closes while
     // it runs, the steps still finish in the page; only this status is lost.
-    await chrome.scripting.executeScript({ target, files: ['selectors.js', 'fill.js'] });
+    await chrome.scripting.executeScript({ target, files: ['selectors.js', 'clean.js', 'fill.js'] });
     const [injection] = await chrome.scripting.executeScript({
       target,
       func: (input) => globalThis.ReachoutRun(input),
@@ -119,6 +180,10 @@ async function run() {
 async function showStatusView() {
   el.settingsView.hidden = true;
   el.statusView.hidden = false;
+  if (mode === 'job') {
+    showStatus(lastStatus ?? ''); // pause doesn't apply to job pages
+    return;
+  }
   const { paused } = await loadSettings();
   if (paused) showStatus('⏸ Paused');
   else showStatus(lastStatus ?? 'Not paused. Click the icon again to run.');

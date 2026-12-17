@@ -295,3 +295,82 @@ Decided while building, to keep to the "only click what's clearly recognized" ru
 
 ### 2026-12-09 fixes tested
 **Status:** After the Connect label, "Add a note" link and rich-text note box fixes, the extension works again on real profiles. Connect visible, Connect under More, the note box opened by hand ("Also connect?" off) and a pending profile all behave as before the LinkedIn change.
+
+---
+
+## 2026-12-16
+
+### Company not found until Experience is scrolled into view (open)
+**What:** On some profiles the popup says "couldn't find the company" until I scroll down and click again. LinkedIn only loads the Experience section when it's scrolled into view, so when the profile header has no company line and the headline has no "at"/"@", none of the three sources is on the page yet.
+**Proposed fix:** when the header's company line is missing, have the extension bring Experience into view (or wait for it to load), read it, then put the page back where it was. Not decided yet; see PROJECT_SPEC.md Open questions.
+
+### V3 idea: save job listings to my Google Sheet (open)
+**What:** A new feature, written up with the build chat: on a job page (Workday and others), clicking the icon reads the role and company and shows them in the popup to edit. Save writes company, role and a "link" (linked to the job URL) to the next empty row of my sheet, and warns if that URL is already there. One-time setup: connect Google, paste the sheet URL, choose the tab and the three columns.
+**Status:** Proposed, not started. Two things are still open: how to connect to the sheet (Google sign-in or an Apps Script link), and my list of job sites. Written up as V3 in PROJECT_SPEC.md §14, with the open questions at the end of the spec.
+
+### Experience loading: leave as it is (Q-EXP)
+**Decision:** No change. When the company can't be found, I scroll down and click again.
+**Why:** The current approach works well enough.
+**Considered:** Having the extension scroll Experience into view, read it, and scroll back.
+
+### V3: one click, two modes, decided by the page (Q-V3c)
+**Decision:** Clicking the icon on a LinkedIn profile does the connection steps, as today. On any other page, LinkedIn job listings included, it looks for the job: if it finds nothing, it says not found; otherwise it shows company, role and link in the popup to edit, and **Save** sends them to the sheet. No extra button to choose the mode.
+
+### V3: no duplicate check (Q-V3d)
+**Decision:** The extension doesn't check whether the job is already in the sheet. Every Save adds a row.
+**Why:** The sheet already flags duplicates itself.
+
+### V3: only company, role and link (Q-V3e)
+**Decision:** The extension writes three things: company, role, and the job link. Nothing else.
+
+### V3: Apps Script link, stored only in the extension (Q-V3a)
+**Decision:** Connect to the sheet with an Apps Script web link instead of Google sign-in. The link is pasted into the extension's settings and stored only on this computer (Chrome's local storage, not synced, never in the project files or git).
+**Why:** Much less setup than a Google Cloud project. If the link ever leaks, a new one can be made and the old one switched off.
+**Considered:** Google sign-in: safer (only I can write) but about 15 minutes of Cloud setup, plus re-signing in while the project is in testing mode.
+
+### V3: job sites (Q-V3b, pending)
+**Status:** I'll share the list of job sites, with a page capture for each, so each gets a site rule where needed.
+
+### V3: nothing found means just "couldn't find the job" (Q-V3f)
+**Decision:** If the extension can't read the job from the page, the popup only says it couldn't find it. No empty fields to fill in; I add that job to the sheet by hand.
+**Considered:** Showing the fields with the link already filled in, so company and role could be typed in the popup.
+
+### V3: anyone using the extension picks their own columns
+**Decision:** The settings let whoever installs the extension choose which column gets the company, which gets the role and which gets the link, along with their own Apps Script link. The link column always shows the word "link", linked to the job's address.
+**Why:** The extension should work with anyone's sheet, not just mine.
+
+### V3: secret word for the Apps Script link (Q-V3g)
+**Decision:** Add a secret word. It's set in two places, the script's settings in the sheet and the extension's settings, and sent with every save. The script refuses to write if it doesn't match.
+**Why:** Then a leaked link alone can't add rows to the sheet.
+
+### The real link and secret word are never written down
+**Decision:** The actual Apps Script link and secret word only ever go into the extension's settings and the script's settings. Never into the docs, code, commits, console logs or chats. The docs only describe that they exist.
+**Why:** The project is on GitHub; anything written in it should be treated as public.
+
+### V3 job sites: LinkedIn, Greenhouse, Ashby, Workday (Q-V3b)
+**Decision:** V3 covers LinkedIn job listings, Greenhouse, Ashby and Workday. Rippling is rare, so it's left out for now.
+**Checked (docs chat, one public job page each, opened in a browser):** Ashby and Workday include the hidden job details (`JobPosting`) with the role and company, so they need little or no site rule. Workday's need entity decoding (`&amp;` instead of `&`) and suffix cleanup ("Vertex, Inc."). Greenhouse has none, but its `<h1>` is the role and its page title reads "Job Application for Role at Company", so a small rule covers it. LinkedIn job pages need sign-in, so they need a capture from me. Details in PROJECT_SPEC.md §14.2.
+
+### LinkedIn job pages checked (Q-V3b done)
+**What:** Captured a LinkedIn job (page HTML, a screenshot, and the role and company elements) in `test-pages/jobs/`. No hidden job details: the "JobPosting" search hit was only LinkedIn's internal id inside a link. But the tab title reads "Role | Company | LinkedIn", and the company link carries `aria-label="Company, Acme."`, so a small site rule covers it, with the role's `<p>` and the logo label as backups.
+**Decision (proposed):** Save LinkedIn job links cleaned to `linkedin.com/jobs/view/<id>/`, without tracking parts. Details in PROJECT_SPEC.md §14.2.
+
+### V3 M8 scope: read company and role; link not shown
+**Decision:** M8 is only about reading: on a non-profile page, the popup shows the company and role it read (editable), or says it couldn't find the job. The link isn't shown in the popup; it's worked out from the address and saved with them in M9. The site rules (first planned as M10) are part of M8, since all four sites are checked. Choosing the sheet's columns comes in M9, with saving.
+
+### Pause applies to LinkedIn profiles only (M8)
+**Decision:** The pause switch only stops the profile steps (filling and connecting). Job pages are still read while paused. The switch's tooltip says so.
+**Considered:** Pausing both modes (the spec's proposal).
+
+### M8 details the spec didn't cover (build chat)
+- **Which mode:** decided by the tab's address. `linkedin.com` with a path starting `/in/` is a profile; everything else is job mode.
+- **Shared cleanup:** the company cleanup (legal suffixes, brackets) moved unchanged from `fill.js` into a new `clean.js`, used by both modes. The profile flow behaves exactly as before. New files: `clean.js`, `job-selectors.js` (the job site rules) and `job.js` (job mode).
+- **Waiting for the hidden job details:** up to 5 seconds (like the LinkedIn waits), checked every quarter second, but only on pages without a site rule. Greenhouse and LinkedIn jobs don't have them, so they go straight to their rule. A page that isn't a job therefore takes about 5 seconds to say "couldn't find the job".
+- **Field by field:** the hidden details go first; the site rule fills in whichever of company and role is still missing.
+- **Greenhouse:** the rule applies on `job-boards.greenhouse.io` only, and the page title must start with "Job Application for" before the text after " at " is used.
+- **LinkedIn jobs:** the company link is preferred when its `componentkey` ends in this job's id (the search page lists other jobs). An unread-count prefix like "(3) " is removed from the tab title. The title's company is compared with the company found after cleanup, ignoring case. If the address has no job id, the link is the page address as it is.
+- **Job mode popup:** stays open (no auto-close), so the fields can be edited.
+**Why:** Keep the profile side untouched, and only use what clearly belongs to this job.
+
+### M8 tested
+**Status:** All test cases passed on real pages: an Ashby job, a Workday job, a Greenhouse job, a LinkedIn job (single job page and the search page with the job on the right), a page that isn't a job ("couldn't find the job on this page"), and a LinkedIn profile (connection steps work exactly as before). There's no Save button yet, as planned: saving to the sheet is M9, to be picked up later.

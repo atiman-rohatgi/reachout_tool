@@ -1,5 +1,6 @@
-// Runs in the LinkedIn tab when you click the extension icon. popup.js injects
-// selectors.js and this file, then calls globalThis.ReachoutRun({ template, alsoConnect }).
+// Runs in the LinkedIn tab when you click the extension icon on a profile. popup.js
+// injects selectors.js, clean.js and this file, then calls
+// globalThis.ReachoutRun({ template, alsoConnect }).
 // The object it resolves to is what popup.js receives.
 //
 // Steps (PROJECT_SPEC.md §8):
@@ -63,25 +64,8 @@
 
   // ---------- company cleanup ----------
 
-  // Legal suffixes removed from the end of a company name (compared without dots,
-  // ignoring case): "Acme, Inc." → "Acme", "Acme Pvt. Ltd." → "Acme".
-  const SUFFIXES = new Set([
-    'inc', 'incorporated', 'llc', 'llp', 'lp', 'ltd', 'limited', 'corp', 'corporation', 'co',
-    'gmbh', 'ag', 'plc', 'sa', 'se', 'nv', 'bv', 'ab', 'oy', 'srl', 'spa', 'pty', 'pvt', 'pte', 'kk',
-  ]);
-
-  function cleanCompany(raw) {
-    // Drop anything in brackets: "Acme Research (ARC)" → "Acme Research".
-    let s = raw.replace(/\s*[([][^)\]]*[)\]]/g, '').replace(/\s+/g, ' ').trim() || raw.trim();
-    for (;;) {
-      const match = s.match(/^(.*?)[\s,]+([\p{L}.]+)$/u); // split off the last word
-      if (!match || !SUFFIXES.has(match[2].replace(/\./g, '').toLowerCase())) break;
-      const rest = match[1].replace(/[\s,&]+$/, '');
-      if (!rest) break;
-      s = rest;
-    }
-    return s;
-  }
+  // Shared with job mode; lives in clean.js (injected before this file).
+  const { cleanCompany } = globalThis.ReachoutClean;
 
   // "Engineering Manager at Acme | Hiring" → "Acme"
   // Takes the text after the first " at " or "@", cut at the first separator.

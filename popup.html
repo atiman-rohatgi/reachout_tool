@@ -16,6 +16,14 @@
         </svg>
       </button>
     </div>
+
+    <!-- Job mode: the job read from the page, editable. Shown only when found. -->
+    <div id="job-fields" class="job-fields" hidden>
+      <label for="job-company" class="label">Company</label>
+      <input id="job-company" type="text" spellcheck="false" autocomplete="off">
+      <label for="job-role" class="label">Role</label>
+      <input id="job-role" type="text" spellcheck="false" autocomplete="off">
+    </div>
   </section>
 
   <!-- Settings view: shown after clicking the gear -->
@@ -32,7 +40,7 @@
       <span id="save-note" class="note" role="status"></span>
     </div>
 
-    <label class="row switch-row">
+    <label class="row switch-row" title="Pauses the LinkedIn profile steps. Job pages are still read.">
       <span>Pause the extension</span>
       <input id="paused" type="checkbox" role="switch" class="switch">
     </label>
