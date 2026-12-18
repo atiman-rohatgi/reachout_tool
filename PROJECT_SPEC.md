@@ -1,6 +1,6 @@
 # Project Spec: Reachout Tool
 
-Status: **V1 and V2 done** (V1: M0–M4, real-use check passed 2026-12-05. V2: M5 + M6 + the "Also connect?" switch, then M7, all built and tested 2026-12-05). LinkedIn's 2026-12-09 changes are fixed and tested. **V3 in progress:** M8 (reading jobs) built and tested 2026-12-16; next is M9, saving to the Google Sheet through an Apps Script link (§14). Several templates is kept for later review. Decisions and the reasons behind them are logged in [JOURNAL.md](JOURNAL.md). Items still marked *(proposed)* are my recommendation, waiting for your yes.
+Status: **V1 and V2 done** (V1: M0–M4, real-use check passed 2026-12-05. V2: M5 + M6 + the "Also connect?" switch, then M7, all built and tested 2026-12-05). LinkedIn's 2026-12-09 changes are fixed and tested. **V3 done:** M8 (reading jobs) built and tested 2026-12-16, M9 (saving to the Google Sheet through an Apps Script link, §14) built and tested 2026-12-17. Several templates is kept for later review. Decisions and the reasons behind them are logged in [JOURNAL.md](JOURNAL.md). Items still marked *(proposed)* are my recommendation, waiting for your yes.
 
 ---
 
@@ -22,7 +22,7 @@ Every profile is read on its own. There's no batching by company: name and compa
 |---|---|
 | **V1** (done) | You click Connect → Add a note yourself. Clicking the extension icon reads the first name and company and fills the template into the note box. |
 | **V2** (done) | The extension also clicks Connect (or More → Connect) and Add a note, with human-like pauses between clicks, then fills the note. It stops on pending, already connected, email required, or no Connect option. Can be turned off with the **Also connect?** switch. |
-| **V3** (next) | On any page that isn't a LinkedIn profile, read the role and company, let you edit them in the popup, and save them with the job's link to your Google Sheet. See §14. |
+| **V3** (done) | On any page that isn't a LinkedIn profile, read the role and company, let you edit them in the popup, and save them with the job's link to your Google Sheet. See §14. |
 | **Later** | Several templates, with one chosen as the default (whichever you picked last stays the default). Not decided yet; kept for later review. |
 
 ## 3. Scope
@@ -91,6 +91,7 @@ reachout_tool/
 ├── clean.js        # company-name cleanup (legal suffixes, brackets), shared by both modes (V3)
 ├── job.js          # job mode: read company, role and link from a job page (V3)
 ├── job-selectors.js # the job-site rules: LinkedIn jobs, Greenhouse (V3)
+├── apps-script/Code.gs # the script pasted into your sheet (V3): adds one row, checks the secret word; no secrets in it
 └── icons/          # toolbar icons (16, 32, 48, 128 px)
 ```
 
@@ -305,7 +306,7 @@ What real profile pages showed. Profile 1: Connect visible, captured 2026-12-02.
 
 ## 14. V3: save job listings to a Google Sheet
 
-Decided 2026-12-16 (see the journal). **M8 (reading jobs) done and tested 2026-12-16.** M9 (saving) is next; its open questions are at the end of the spec.
+Decided 2026-12-16 (see the journal). **M8 (reading jobs) done and tested 2026-12-16. M9 (saving) done and tested 2026-12-17.**
 
 ### 14.1 What it does
 - **One click, two modes, decided by the page:**
@@ -370,7 +371,7 @@ Embedded Greenhouse/Ashby boards on a company's own careers site weren't checked
 | # | Milestone | Done when | Status |
 |---|---|---|---|
 | M8 | Two modes + reading jobs | Clicking the icon on a profile does the LinkedIn steps exactly as today. On any other page, the popup shows the company and role (editable) read from the page, or "couldn't find the job on this page". Works on all four sites in §14.2: hidden job details first, then the site rules for LinkedIn jobs and Greenhouse. The link is worked out (cleaned for LinkedIn) and shown only in the console log. No Save yet. | ✅ 2026-12-16 |
-| M9 | Saving to the sheet | Settings take the Apps Script link, secret word (both stored locally) and the three columns (this is where you set which column gets company, role and link). The Apps Script is in the project, with setup steps in the README. Save adds a row with "link" linked to the job; a wrong secret word is refused. Green / red result. | Not started |
+| M9 | Saving to the sheet | Settings take the Apps Script link, secret word (both stored locally) and the three columns (this is where you set which column gets company, role and link). The Apps Script is in the project, with setup steps in the README. Save adds a row with "link" linked to the job; a wrong secret word is refused. Green / red result. | ✅ 2026-12-17 |
 
 The site rules, first planned as M10, are part of M8 now that all four sites are checked.
 
