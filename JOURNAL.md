@@ -406,3 +406,7 @@ Decided while building, to keep to the "only click what's clearly recognized" ru
 ### M9 tested
 **Status:** Set up from the README and tested: normal save (right row, "link" opens the job), company typed by hand, both fields empty (blocked), wrong secret word (refused, nothing written), wrong tab name, missing settings, no internet, a value starting with "=" (stays text), and a LinkedIn profile (unchanged). All pass.
 **Learned:** The first save said "the sheet's script has no secret word set" because the wrong link had been pasted into settings: it pointed to a script without the Script Property. The README's red-messages table now says to check the link first for that message.
+
+### README: no red-messages table for saving
+**Decision:** Removed the "Red messages when saving" table from the README.
+**Why:** It made the README long, and the red messages in the popup already say what's wrong.
