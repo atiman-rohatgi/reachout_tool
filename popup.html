@@ -23,6 +23,9 @@
       <input id="job-company" type="text" spellcheck="false" autocomplete="off">
       <label for="job-role" class="label">Role</label>
       <input id="job-role" type="text" spellcheck="false" autocomplete="off">
+      <div class="row">
+        <button id="job-save" class="primary" type="button">Save</button>
+      </div>
     </div>
   </section>
 
@@ -49,6 +52,32 @@
       <span>Also connect?</span>
       <input id="also-connect" type="checkbox" role="switch" class="switch">
     </label>
+
+    <!-- Saving jobs to a Google Sheet. Stored only on this computer (chrome.storage.local). -->
+    <div class="sheet-settings">
+      <p class="section-title">Google Sheet (job pages)</p>
+
+      <label for="sheet-url" class="label">Apps Script web app link</label>
+      <input id="sheet-url" type="url" spellcheck="false" autocomplete="off"
+             placeholder="https://script.google.com/macros/s/…/exec">
+
+      <label for="sheet-secret" class="label">Secret word</label>
+      <input id="sheet-secret" type="password" spellcheck="false" autocomplete="off">
+
+      <label for="sheet-tab" class="label">Tab name</label>
+      <input id="sheet-tab" type="text" spellcheck="false" autocomplete="off">
+
+      <div class="columns">
+        <label>Company<input id="col-company" type="text" maxlength="3" spellcheck="false" autocomplete="off"></label>
+        <label>Role<input id="col-role" type="text" maxlength="3" spellcheck="false" autocomplete="off"></label>
+        <label>Link<input id="col-link" type="text" maxlength="3" spellcheck="false" autocomplete="off"></label>
+      </div>
+
+      <div class="row">
+        <button id="sheet-save" class="primary" type="button">Save</button>
+        <span id="sheet-note" class="note" role="status"></span>
+      </div>
+    </div>
   </section>
 
   <script src="popup.js"></script>

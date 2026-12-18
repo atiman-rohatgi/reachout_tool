@@ -392,3 +392,17 @@ Decided while building, to keep to the "only click what's clearly recognized" ru
 
 ### Keep the sheet private
 **Decision:** The sheet stays shared as Restricted. Sharing it as "anyone with the link" was considered: it wouldn't let the extension write without a Google sign-in anyway, and it would expose the whole sheet with an address that can't be changed. The Apps Script can only add a row, and only with the secret word.
+
+### M9 details the spec didn't cover (build chat)
+- **The script** is `apps-script/Code.gs`. The secret word's Script Property is named `REACHOUT_SECRET_WORD`. The script checks the word before anything else, compares it without stopping at the first difference, and never logs the request.
+- **Two extra error codes** besides wrong secret / tab not found / bad input / other: `secret-not-set` (the Script Property is missing, so setup can be told apart from a wrong word) and `busy` (another save held the lock for over 10 seconds).
+- **Input checks in the script:** columns are letters A–ZZZ, all three different, and inside the tab's columns; company and role are at most 500 characters each and at least one is filled; the link must be http(s) and at most 2,000 characters. If the tab is full, a row is added at the bottom.
+- **Plain text:** company and role are written as rich-text values, which are always literal, so `=`, `+`, `-` or `@` at the start stays text. An empty field leaves its cell blank.
+- **Settings:** the sheet settings have their own **Save** button in a "Google Sheet (job pages)" section, separate from the template's. Column letters are upper-cased and must be different. The link check is light: a link that doesn't look like `https://script.google.com/macros/s/…/exec` is still saved, with a warning.
+- **Saving:** company and role are trimmed before sending. The request is a plain-text POST with the details in the body (never in the address), no cookies, and a 20-second time limit, since Apps Script can be slow to start. An answer that isn't the script's JSON (e.g. a Google sign-in page when access isn't "Anyone") gets its own red message.
+- **README:** the main red-messages table had been removed, so the save messages are in a table inside the new "Saving jobs to a Google Sheet" section.
+**Why:** Keep the script write-only and hard to misuse, and make each setup mistake show a message that says what to fix.
+
+### M9 tested
+**Status:** Set up from the README and tested: normal save (right row, "link" opens the job), company typed by hand, both fields empty (blocked), wrong secret word (refused, nothing written), wrong tab name, missing settings, no internet, a value starting with "=" (stays text), and a LinkedIn profile (unchanged). All pass.
+**Learned:** The first save said "the sheet's script has no secret word set" because the wrong link had been pasted into settings: it pointed to a script without the Script Property. The README's red-messages table now says to check the link first for that message.

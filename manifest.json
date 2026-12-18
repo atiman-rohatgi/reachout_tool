@@ -4,6 +4,7 @@
   "version": "0.1.0",
   "description": "Fills your LinkedIn connection note template with the person's first name and company. You review and send it yourself.",
   "permissions": ["activeTab", "scripting", "storage"],
+  "host_permissions": ["https://script.google.com/*", "https://script.googleusercontent.com/*"],
   "action": {
     "default_title": "Reachout Tool",
     "default_popup": "popup.html",
