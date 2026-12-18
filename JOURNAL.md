@@ -421,3 +421,6 @@ Decided while building, to keep to the "only click what's clearly recognized" ru
 - **Comparing:** letters and digits only, lowercased, after the usual cleanup ("Vertex" vs "vertexinc" match). Only the first letter of the address name is capitalized; the rest is left as it is ("acme-corp" → "Acme-corp").
 - **The note** stays under the Company box while the popup is open, even if the company is edited.
 **Why:** Keep the address from turning a non-job page into a job, and keep the rule small.
+
+### Workday company fix tested
+**Status:** Works: the Cisco and Litera pages now show the right company (from the address, with the "please check" note), and Vertex still shows its own name. The proposed rule above is now the decision.

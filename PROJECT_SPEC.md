@@ -334,7 +334,7 @@ Decided 2026-12-16 (see the journal). **M8 (reading jobs) done and tested 2026-1
 
 Embedded Greenhouse/Ashby boards on a company's own careers site weren't checked; they can be added later if they come up.
 
-**Workday company (found 2026-12-17):** Workday's hidden company name isn't reliable. On one page it was empty, and on another it was the company's legal entity, an unfamiliar truncated name, not the brand. The page itself doesn't show the company anywhere else (the logo's text is "search for jobs", the header says "Careers"). What is reliable is the start of the address: `<company>.wd5.myworkdayjobs.com`, the company's Workday name. So for Workday *(proposed)*:
+**Workday company (found 2026-12-17):** Workday's hidden company name isn't reliable. On one page it was empty, and on another it was the company's legal entity, an unfamiliar truncated name, not the brand. The page itself doesn't show the company anywhere else (the logo's text is "search for jobs", the header says "Careers"). What is reliable is the start of the address: `<company>.wd5.myworkdayjobs.com`, the company's Workday name. So for Workday (decided, built and tested 2026-12-17):
 - Take the company's Workday name from the address (the part before `.wd…`).
 - Use the hidden company name only if, compared without spaces, punctuation or capitals after the usual cleanup, one starts with the other (a page whose hidden name was "Acme, Inc." at `acmeinc.wd1…` still gives "Acme").
 - Otherwise, or if it's empty, use the address name with a capital first letter ("acme" → "Acme").
