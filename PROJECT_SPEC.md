@@ -314,7 +314,7 @@ Decided 2026-12-16 (see the journal). **M8 (reading jobs) done and tested 2026-1
   - **Any other page**, LinkedIn job listings included: look for the job.
 - **Job found:** the popup shows **Company** and **Role** as editable fields, plus a **Save** button (from M9). The **link isn't shown**: it's taken from the page's address (cleaned for LinkedIn) and saved along with them. If only one of company and role is found, the other is left blank to fill in.
 - **Nothing found:** the popup only says "couldn't find the job on this page". No fields, no Save; that job goes into the sheet by hand (decided 2026-12-16).
-- **Save:** sends company, role and link to your sheet, which adds them as a new row with the word "link" linked to the job's address. It sends what's in the two fields as you left them, so a company the page didn't give can be typed in first. Saving with one field empty is allowed; *(proposed)* Save is blocked only when both are empty. Green "Saved" on success, then the popup closes itself as on LinkedIn; red with the reason on failure, and the popup stays open.
+- **Save:** sends company, role and link to your sheet, which adds them as a new row with the word "link" linked to the job's address. It sends what's in the two fields as you left them, so a company the page didn't give can be typed in first. Saving with one field empty is allowed; Save is blocked only when both are empty. Green "Saved" on success, then the popup closes itself as on LinkedIn; red with the reason on failure, and the popup stays open.
 - **No duplicate check:** every Save adds a row. The sheet already flags duplicates itself.
 - Nothing is sent until you click Save.
 
@@ -330,7 +330,7 @@ Decided 2026-12-16 (see the journal). **M8 (reading jobs) done and tested 2026-1
 | **Ashby** (`jobs.ashbyhq.com`) | ✅ Present | its `title` | its `hiringOrganization.name` | The title had a trailing space: trim. Page title also reads "Role @ Company". |
 | **Workday** (`*.myworkdayjobs.com`) | ✅ Present, once the page has loaded (it fills itself in after a moment) | its `title` | its `hiringOrganization.name` | The title came HTML-escaped (`AI &amp; Automation…`): decode entities. The company came as "Acme, Inc.": strip legal suffixes the same way as for LinkedIn. Backup: the element with `data-automation-id="jobPostingHeader"` holds the role. |
 | **Greenhouse** (`job-boards.greenhouse.io`) | ❌ None | the page's `<h1>` (also `og:title`) | from the page title, which reads "Job Application for *Role* at *Company*": the text after the last " at " | Needs a small site rule. The logo's alt text ("Acme Logo") is a backup for the company. |
-| **LinkedIn jobs** (`linkedin.com/jobs/…`) | ❌ None (checked 2026-12-16 from a capture: a search for "JobPosting" only matches LinkedIn's internal ids inside links, not the hidden job details) | 1. The browser tab title, which reads "*Role* \| *Company* \| LinkedIn": everything before the second-to-last " \| ". 2. Backup: the first `<p>` after the company link at the top of the job | 1. The company link at the top of the job: `<a href="…/company/…" aria-label="Company, Acme.">`, so strip "Company, " and the final ".". 2. Backup: the logo's label "Company logo for, Acme.". 3. Backup: the tab title | Needs a site rule. **Link:** cleaned to `https://www.linkedin.com/jobs/view/<id>/`, dropping the tracking parts (`refId`, `trackingId`, …). The id comes from the address (`/jobs/view/<id>` or `currentJobId=<id>`), with the job block's `componentkey` (`JobDetails_ManageJobBanner_<id>`) as a backup. *(Proposed.)* |
+| **LinkedIn jobs** (`linkedin.com/jobs/…`) | ❌ None (checked 2026-12-16 from a capture: a search for "JobPosting" only matches LinkedIn's internal ids inside links, not the hidden job details) | 1. The browser tab title, which reads "*Role* \| *Company* \| LinkedIn": everything before the second-to-last " \| ". 2. Backup: the first `<p>` after the company link at the top of the job | 1. The company link at the top of the job: `<a href="…/company/…" aria-label="Company, Acme.">`, so strip "Company, " and the final ".". 2. Backup: the logo's label "Company logo for, Acme.". 3. Backup: the tab title | Needs a site rule. **Link:** cleaned to `https://www.linkedin.com/jobs/view/<id>/`, dropping the tracking parts (`refId`, `trackingId`, …). The id comes from the address (`/jobs/view/<id>` or `currentJobId=<id>`), with the job block's `componentkey` (`JobDetails_ManageJobBanner_<id>`) as a backup. |
 
 Embedded Greenhouse/Ashby boards on a company's own careers site weren't checked; they can be added later if they come up.
 
@@ -366,7 +366,7 @@ Embedded Greenhouse/Ashby boards on a company's own careers site weren't checked
 - **Settings grows:** the Apps Script link and secret word (both stored only on this computer), and the company, role and link columns. No "Check connection" button for now (kept as a later idea); a first test save shows whether the setup works.
 - **Pause** only stops the LinkedIn profile steps; job pages are still read while paused (decided during M8, see the journal).
 
-### 14.5 Build plan *(proposed)*
+### 14.5 Build plan
 
 | # | Milestone | Done when | Status |
 |---|---|---|---|
