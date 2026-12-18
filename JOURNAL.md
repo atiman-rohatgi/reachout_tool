@@ -374,3 +374,21 @@ Decided while building, to keep to the "only click what's clearly recognized" ru
 
 ### M8 tested
 **Status:** All test cases passed on real pages: an Ashby job, a Workday job, a Greenhouse job, a LinkedIn job (single job page and the search page with the job on the right), a page that isn't a job ("couldn't find the job on this page"), and a LinkedIn profile (connection steps work exactly as before). There's no Save button yet, as planned: saving to the sheet is M9, to be picked up later.
+
+## 2026-12-17
+
+### M9: sheet layout and Save behavior (Q-M9a to Q-M9f)
+**Decision:**
+- **Columns:** company → B, role → C, link → E (the word "link", linked to the job). These are the defaults in settings; anyone else can change them.
+- **Which row:** each save goes in the row right after the last filled one. Found from the company and role columns only, since G and H hold the sheet's own duplicate flags (TRUE/FALSE formulas) and E may already have "link" written further down.
+- **Duplicates:** the extension doesn't check or show them. Showing "already in the sheet" in the popup is a later V3 idea.
+- **Partial saves:** allowed. If the company wasn't found, I type it into the box from the page; Save sends whatever is in the two fields.
+- **After a green "Saved":** the popup closes itself, as on LinkedIn.
+- **No "Check connection" button** for now; kept as a later idea.
+**Still open:** the tab name, and how the existing links in E are made (Q-M9g, Q-M9h in the spec).
+
+### M9: tab name and link style (Q-M9g, Q-M9h)
+**Decision:** The tab name is typed into settings (no default, and not written into the code). Column E's links are the word "link" with the address attached (like Insert link), not a HYPERLINK formula, and empty rows below already have "link" typed in. New rows match that.
+
+### Keep the sheet private
+**Decision:** The sheet stays shared as Restricted. Sharing it as "anyone with the link" was considered: it wouldn't let the extension write without a Google sign-in anyway, and it would expose the whole sheet with an address that can't be changed. The Apps Script can only add a row, and only with the secret word.
