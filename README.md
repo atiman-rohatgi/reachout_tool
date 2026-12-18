@@ -2,6 +2,8 @@
 
 A personal Chrome extension for LinkedIn outreach. On a person's profile, click the extension icon: it opens Connect → Add a note for you and fills your saved note template. You review the note and click **Send** yourself.
 
+On a job page, the same click reads the company and role, and **Save** adds them to your own Google Sheet ([below](#saving-jobs-to-a-google-sheet)).
+
 - You choose who to contact.
 - It never sends anything on its own, and never clicks Send.
 - No AI writing.
@@ -60,7 +62,7 @@ Nothing is sent until you click Save, and only to your own sheet. The LinkedIn p
 
 ### One-time setup
 
-You need a Google Sheet with a tab for your jobs. By default the company goes in column B, the role in C and the link in E (you can change these).
+You need a Google Sheet with a tab for your jobs. By default the company goes in column B, the role in C and the link in E (you can change these). Each save goes in the row right after the last one with a company or role; other columns don't affect it.
 
 **1. Keep the sheet private.** In the sheet, click **Share** and make sure **General access** is **Restricted**. The script below can add rows without the sheet being shared.
 
@@ -93,46 +95,28 @@ These are stored only in Chrome on this computer (not synced), never in this fol
 
 **6. Try it.** Open a job page, click the icon, then **Save**. Check that the row appears and that "link" opens the job.
 
-### Which row it writes to
+### Later changes
 
-Always the row right after the last one that has something in the company or role column. Other columns are ignored, so formulas or "link" already typed further down don't move it. Company and role are always written as plain text (a value starting with `=` never becomes a formula).
-
-### Updating the script (same link)
-
-After changing the script's code: **Deploy → Manage deployments**, click the pencil on your deployment, set **Version** to **New version**, and click **Deploy**. The link stays the same. (A *new deployment* would give a new link.)
-
-### If the link leaks
-
-1. **Deploy → New deployment** (as in step 4). This gives a new link.
-2. Paste the new link into the extension's settings and click Save.
-3. **Deploy → Manage deployments**, select the old deployment and **Archive** it. The old link stops working.
-
-### Changing the secret word
-
-Change it in both places: the script's **Script Properties** (step 3) and the extension's settings. No new deployment is needed.
+- **Changed the script's code:** Deploy → Manage deployments → pencil → Version: **New version** → Deploy. The link stays the same.
+- **The link leaked:** Deploy → New deployment (gives a new link), paste it into the extension's settings, then archive the old deployment in Manage deployments.
+- **New secret word:** change it in both places, Script Properties and the extension's settings. No redeploy needed.
 
 ### Red messages when saving
 
 | Message | What to do |
 |---|---|
-| company and role are both empty | Type at least one of them. |
 | settings missing: … | Fill in what's listed under **Google Sheet (job pages)** in settings. |
 | the sheet refused the save (wrong secret word) | The word in settings doesn't match the script's Script Properties. Nothing was written. |
 | the sheet's script has no secret word set (Script Properties) | Check that the link in settings is your sheet's web app link (a link to a different script gives this message too). Then check that `REACHOUT_SECRET_WORD` is in the script's Project Settings (step 3), spelled exactly. |
 | tab "…" not found in the sheet | Fix the tab name in settings (it must match exactly). |
 | the sheet rejected the data (check the columns in settings) | A column letter is wrong or doesn't exist in that tab. |
-| the sheet was busy with another save; try again | Click Save again. |
-| no connection, or the sheet took too long to answer | Check your internet connection and try again. |
 | the sheet's script didn't answer properly | Check the link in settings, and that the web app's **Who has access** is **Anyone**. |
 | the sheet's script failed | Something went wrong inside the script. Try again; if it keeps failing, check **Executions** in the Apps Script editor. |
-| this page's address isn't a web link | The page isn't a normal web page, so there's no link to save. |
 | Couldn't find the job on this page | The page has no job the extension can read. Add it to the sheet by hand. |
 
-
-### After changing the code
+## After changing the code
 
 Chrome doesn't pick up file changes by itself. Go to `chrome://extensions` and click the reload button (circular arrow) on the Reachout Tool card.
-
 
 ## Docs
 
