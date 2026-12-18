@@ -41,6 +41,7 @@ const el = {
   alsoConnect: document.getElementById('also-connect'),
   jobFields: document.getElementById('job-fields'),
   jobCompany: document.getElementById('job-company'),
+  jobCompanyNote: document.getElementById('job-company-note'),
   jobRole: document.getElementById('job-role'),
   jobSave: document.getElementById('job-save'),
   sheetUrl: document.getElementById('sheet-url'),
@@ -128,6 +129,8 @@ async function runJob(tab) {
 
     if (result?.found) {
       el.jobCompany.value = result.company ?? '';
+      // Workday: the company came from the address, not the page.
+      el.jobCompanyNote.hidden = !result.companyFromAddress;
       el.jobRole.value = result.role ?? '';
       jobLink = result.link ?? null;
       el.jobFields.hidden = false;

@@ -5,7 +5,8 @@
 //
 // Reads the company and role (PROJECT_SPEC.md §14.2):
 //   1. the page's hidden job details (JSON-LD JobPosting);
-//   2. a site rule (Greenhouse, LinkedIn jobs) for whatever is still missing.
+//   2. a site rule (Greenhouse, LinkedIn jobs) for whatever is still missing;
+//   3. on Workday, a check of the company against the address (see workdayRule).
 // Works out the job's link (cleaned for LinkedIn) and only logs it.
 // Makes no clicks and no network requests, and adds nothing to the page.
 // Every step is logged to the tab's console with the prefix [Reachout].
@@ -97,6 +98,34 @@
     return { company, companySource, role, roleSource, jobId };
   }
 
+  // Workday's hidden company name can be empty, or a legal entity instead of the
+  // brand. The address names the company: <name>.wdN.myworkdayjobs.com.
+  // Keeps the (cleaned) hidden name if one starts with the other, compared without
+  // capitals, spaces or punctuation ("Vertex" vs "vertexinc"); otherwise uses the
+  // address name with a capital first letter. Returns { company, fromAddress }.
+  function workdayRule(hidden) {
+    const name = J.workday.addressName();
+    log('Workday: company name from the address →', quoted(name));
+    if (!name) {
+      log('Workday: no company name in the address; keeping the hidden company name.');
+      return { company: hidden, fromAddress: false };
+    }
+
+    const squash = (s) => s.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
+    const a = squash(hidden);
+    const b = squash(name);
+    if (a && b && (a.startsWith(b) || b.startsWith(a))) {
+      log(`Workday: hidden company ${quoted(hidden)} matches the address name → keeping the hidden company name.`);
+      return { company: hidden, fromAddress: false };
+    }
+
+    const fromAddress = name.charAt(0).toUpperCase() + name.slice(1);
+    log(hidden
+      ? `Workday: hidden company ${quoted(hidden)} doesn't match the address name → using the address name ${quoted(fromAddress)}.`
+      : `Workday: hidden company is empty → using the address name ${quoted(fromAddress)}.`);
+    return { company: fromAddress, fromAddress: true };
+  }
+
   // ---------- run ----------
 
   globalThis.ReachoutReadJob = async () => {
@@ -106,13 +135,13 @@
     const site = J.site();
     log('Site rule for this page →', site ?? 'none');
 
-    // 1. Hidden job details. Waited for only when no site rule applies: the sites
-    //    with a rule (Greenhouse, LinkedIn jobs) don't have them.
+    // 1. Hidden job details. Waited for on Workday (it fills them in after loading)
+    //    and where no site rule applies; Greenhouse and LinkedIn jobs don't have them.
     let posting = J.jobPosting();
     log('Hidden job details (JSON-LD JobPosting) →', posting
       ? `role ${quoted(posting.role)}, company ${quoted(posting.company)}`
       : 'not found');
-    if (!posting && !site) {
+    if (!posting && (!site || site === 'workday')) {
       posting = await waitForJobPosting();
       if (posting) log('Hidden job details →', `role ${quoted(posting.role)}, company ${quoted(posting.company)}`);
     }
@@ -123,8 +152,9 @@
     let roleSource = role ? 'hidden job details' : '';
     let jobId = null;
 
-    // 2. Site rule, for whatever is still missing.
-    if (site && (!company || !role)) {
+    // 2. Site rule (Greenhouse, LinkedIn jobs), for whatever is still missing.
+    const fillsGaps = site === 'greenhouse' || site === 'linkedin-jobs';
+    if (fillsGaps && (!company || !role)) {
       const rule = site === 'greenhouse' ? greenhouseRule() : linkedinJobsRule(company);
       jobId = rule.jobId ?? null;
       if (!company && rule.company) {
@@ -146,6 +176,18 @@
       company = cleaned;
     }
 
+    // 3. Workday: check the cleaned company against the address. Only on a job page
+    //    (hidden job details found), so the address alone never makes a page a job.
+    let companyFromAddress = false;
+    if (site === 'workday' && posting) {
+      const checked = workdayRule(company);
+      companyFromAddress = checked.fromAddress;
+      if (companyFromAddress) {
+        company = checked.company;
+        companySource = 'Workday web address';
+      }
+    }
+
     // The link: cleaned for LinkedIn jobs, the page address as it is elsewhere.
     let link = location.href;
     if (site === 'linkedin-jobs') {
@@ -158,6 +200,6 @@
     log('Link (not shown in the popup) →', link);
     log('Result:', company || role ? 'job found.' : 'couldn\'t find the job on this page.');
 
-    return { found: Boolean(company || role), company, role, link, companySource, roleSource };
+    return { found: Boolean(company || role), company, role, link, companySource, roleSource, companyFromAddress };
   };
 })();

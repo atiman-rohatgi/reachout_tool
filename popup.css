@@ -85,6 +85,13 @@ textarea {
   margin-top: 2px;
 }
 
+/* Small grey note under a job field, e.g. "company from the web address, please check" */
+.field-note {
+  margin: 3px 0 0;
+  color: var(--muted);
+  font-size: 11px;
+}
+
 .sheet-settings {
   margin-top: 12px;
   padding-top: 10px;

@@ -79,7 +79,19 @@ globalThis.ReachoutJobSelectors = {
     const host = location.hostname;
     if (host === 'job-boards.greenhouse.io') return 'greenhouse';
     if (/(^|\.)linkedin\.com$/.test(host) && location.pathname.startsWith('/jobs/')) return 'linkedin-jobs';
+    if (host.endsWith('.myworkdayjobs.com')) return 'workday';
     return null;
+  },
+
+  // ---- 2c. Workday (*.myworkdayjobs.com): hidden job details, company checked ----
+
+  workday: {
+    // The company's Workday name: the first part of the address,
+    // "acme.wd5.myworkdayjobs.com" → "acme". '' if the address has no name before .wdN.
+    addressName() {
+      const m = location.hostname.match(/^([^.]+)\.wd\d+\.myworkdayjobs\.com$/);
+      return m ? m[1] : '';
+    },
   },
 
   // ---- 2a. Greenhouse (job-boards.greenhouse.io): no hidden job details ----

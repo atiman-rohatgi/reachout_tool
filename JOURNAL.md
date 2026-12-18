@@ -410,3 +410,14 @@ Decided while building, to keep to the "only click what's clearly recognized" ru
 ### README: no red-messages table for saving
 **Decision:** Removed the "Red messages when saving" table from the README.
 **Why:** It made the README long, and the red messages in the popup already say what's wrong.
+
+### Workday: wrong or missing company (found in use)
+**What:** On two Workday job pages the role was right but the company wasn't: one showed no company, the other showed a legal-entity name instead of the brand. Checked both pages (public, no sign-in): Workday's hidden job details had an empty company on one and the legal entity on the other. Nothing else on the page names the company; the address does (`<company>.wd5.myworkdayjobs.com`).
+**Decision (proposed):** On Workday, use the hidden company name only when it matches the company name in the address; otherwise use the address name, and say "company from the web address, please check" in the popup. Details in PROJECT_SPEC.md §14.2.
+
+### Workday company: details the spec didn't cover (build chat)
+- **Only on a job page:** the address check runs only when Workday's hidden job details were found. If none appear within the 5-second wait, the popup still says "couldn't find the job on this page" rather than showing just the company from the address (e.g. on a Workday search page).
+- **Address name:** the part before `.wdN.myworkdayjobs.com`. If the address doesn't have that shape, the hidden company name is kept as it is, with no note.
+- **Comparing:** letters and digits only, lowercased, after the usual cleanup ("Vertex" vs "vertexinc" match). Only the first letter of the address name is capitalized; the rest is left as it is ("acme-corp" → "Acme-corp").
+- **The note** stays under the Company box while the popup is open, even if the company is edited.
+**Why:** Keep the address from turning a non-job page into a job, and keep the rule small.
